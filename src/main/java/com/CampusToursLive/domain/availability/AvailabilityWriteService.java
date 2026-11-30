@@ -63,6 +63,12 @@ import org.springframework.transaction.annotation.Transactional;
  * settings zone to copy and so {@link AvailabilityService#rematerialize} always has a settings tz
  * to resolve (closing the T3 "no settings row" edge at the source).
  *
+ * <p><b>Lock order.</b> Every write takes the per-guide advisory lock ({@link #lockGuide}) BEFORE
+ * it reads or changes any rule, exception or settings row. Locking rows first and only then
+ * reaching the lock inside {@link AvailabilityService#rematerialize} deadlocks against a write that
+ * took the lock first. Reading first can also write stale values back, because these entities have
+ * no {@code @Version}.
+ *
  * <p><b>Write-time coalesce (CTL-54).</b> {@code createRule}/{@code updateRule} no longer reject a
  * sibling that is a same-day, same-effective-range, ACTIVE overlap or touch (e.g. Sunday {@code
  * 9:00-10:00} + {@code 10:00-10:45}) — they MERGE it into one stored rule instead. The coalesce
@@ -151,6 +157,7 @@ public class AvailabilityWriteService {
         UUID guideId = requireGuideId(user);
         validateRuleInput(req);
 
+        lockGuide(guideId);
         GuideBookingSettingsEntity settings = getOrCreateSettings(guideId);
 
         GuideAvailabilityRuleEntity r = new GuideAvailabilityRuleEntity();
@@ -189,6 +196,7 @@ public class AvailabilityWriteService {
     public AvailabilityRuleResponse updateRule(
             UserEntity user, UUID id, AvailabilityRuleRequest req) {
         UUID guideId = requireGuideId(user);
+        lockGuide(guideId);
         GuideAvailabilityRuleEntity r =
                 rules.findByIdAndGuideId(id, guideId)
                         .orElseThrow(() -> new NotFoundException("Availability rule not found"));
@@ -247,6 +255,7 @@ public class AvailabilityWriteService {
     @Transactional
     public List<AvailabilityRuleResponse> deleteRule(UserEntity user, UUID id) {
         UUID guideId = requireGuideId(user);
+        lockGuide(guideId);
         GuideAvailabilityRuleEntity r =
                 rules.findByIdAndGuideId(id, guideId)
                         .orElseThrow(() -> new NotFoundException("Availability rule not found"));
@@ -298,6 +307,8 @@ public class AvailabilityWriteService {
         requireOverrideValid(startLocal, windowMin, dateFrom, dateTo);
         IntervalMath.Span newSpan = IntervalMath.spanOf(startLocal, windowMin);
 
+        lockGuide(guideId);
+
         // Ensure a settings row exists so rematerialize always has a settings tz to resolve, even
         // for a guide who only ever adds exceptions and never a rule.
         getOrCreateSettings(guideId);
@@ -332,6 +343,7 @@ public class AvailabilityWriteService {
     public AvailabilityExceptionResponse updateException(
             UserEntity user, UUID id, AvailabilityExceptionRequest req) {
         UUID guideId = requireGuideId(user);
+        lockGuide(guideId);
         AvailabilityExceptionEntity e =
                 exceptions
                         .findByIdAndGuideId(id, guideId)
@@ -361,6 +373,7 @@ public class AvailabilityWriteService {
     @Transactional
     public List<AvailabilityExceptionResponse> deleteException(UserEntity user, UUID id) {
         UUID guideId = requireGuideId(user);
+        lockGuide(guideId);
         AvailabilityExceptionEntity e =
                 exceptions
                         .findByIdAndGuideId(id, guideId)
@@ -733,6 +746,7 @@ public class AvailabilityWriteService {
     public GuideBookingSettingsResponse updateSettings(
             UserEntity user, GuideBookingSettingsUpdateRequest req) {
         UUID guideId = requireGuideId(user);
+        lockGuide(guideId);
         GuideBookingSettingsEntity settings = getOrCreateSettings(guideId);
         validateSettingsInput(req);
 
