@@ -449,6 +449,18 @@ envelope; errors are `application/problem+json`.
 | `GET` `PATCH` | `/guide/profile`                  | Read / upsert the guide profile (+ submit application)    |
 | `GET` `POST`  | `/guide/offerings`                | List / create a guide's tour offerings                    |
 | `POST`        | `/guide/offerings/{id}/activate`  | Publish a draft offering (requires an APPROVED guide)     |
+| `PATCH`       | `/guide/offerings/{id}`           | Edit an owned DRAFT or PAUSED offering                    |
+| `POST`        | `/guide/offerings/{id}/pause`     | Unpublish an owned ACTIVE offering                       |
+| `POST`        | `/guide/offerings/{id}/retire`    | Archive an owned offering                                |
+| `POST`        | `/guide/offerings/{id}/duplicate` | Copy an owned offering into a new draft                  |
+| `GET`         | `/guide/bookings`                 | Guide inbox (`?filter=pending\|upcoming\|past\|all`)      |
+| `GET`         | `/guide/bookings/pending-actions` | Pending acceptance count for the guide dashboard          |
+| `GET`         | `/guide/bookings/{id}`            | One booking with status history                           |
+| `POST`        | `/guide/bookings/{id}/accept`     | Accept a pending booking request                          |
+| `POST`        | `/guide/bookings/{id}/decline`    | Decline a pending booking request (optional reason)       |
+| `POST`        | `/guide/bookings/{id}/cancel`     | Cancel a confirmed tour before start (optional reason)    |
+| `POST`        | `/guide/bookings/{id}/complete`   | Mark a started confirmed tour completed                   |
+| `POST`        | `/guide/bookings/{id}/no-show`    | Mark participant no-show (optional reason)                |
 | `GET`         | `/tours`                          | Public marketplace catalog (ACTIVE offerings only)        |
 | `GET`         | `/tours/{tourId}`                 | Single discoverable tour detail                           |
 | `GET`         | `/bookings/next-tour`             | Soonest upcoming CONFIRMED booking (dashboard card)       |
@@ -465,7 +477,25 @@ envelope; errors are `application/problem+json`.
 | `GET`         | `/universities?state=`            | One state's universities (Scorecard directory)            |
 | `GET`         | `/universities/{slug}`            | Platform university profile + live-tour stats            |
 | `GET`         | `/meta/tour-topics`               | Controlled vocabulary for tour topics                     |
-| `POST`        | `/admin/guides/{userId}/decision` | Admin approve/reject a guide application                  |
+| `POST`        | `/admin/guides/{userId}/decision` | Approve / reject a PENDING guide application (ADMIN)      |
+
+### Expired guide booking requests
+
+Guide mutations use `/guide/bookings/{id}/...` (BFF prefix `/v1`), matching the
+frontend guide inbox and detail page. `/bookings/{id}/cancel` remains participant-only;
+the alternative guide paths proposed in draft PR #46 are not part of this contract.
+The guide pending list and badge exclude elapsed response deadlines immediately, without
+waiting for the expiry sweep. Both accept and decline reject expired requests; successful
+responses clear the deadline. Legacy null deadlines remain actionable.
+Guide cancellation and decline retain the existing display status `CANCELLED`; detail
+status history identifies the GUIDE actor and `GUIDE_CANCELLED` / `GUIDE_DECLINED` event.
+
+Pending guide-acceptance requests are expired using their stored response deadline. A scheduled
+transaction claims at most 100 due requests with `FOR UPDATE SKIP LOCKED`, changes their status
+to `EXPIRED`, clears the response deadline, and writes a `SYSTEM` audit event. This releases the
+guide and participant overlap holds without changing payment fields. Optimistic versions prevent
+stale guide actions from overwriting expiry. The job runs every 60 seconds after an initial
+60-second delay; override `booking.expiry.delay-ms` and `booking.expiry.initial-delay-ms` as needed.
 
 > **Role scoping is by authorization, not by path.** Booking and cart live at generic resource
 > paths (`/bookings*`, `/cart*`), _not_ under a `/participant/` prefix. The **PARTICIPANT** role is
@@ -507,6 +537,33 @@ curl -s "http://localhost:4000/v1/tours?sort=RECOMMENDED&limit=20" \
 
 See the endpoint tables above for the full request/response contract. Cross-repo integration (BFF
 `/v1` passthrough, frontend) is described in the PR that introduced this endpoint.
+
+### Guide application decision (`POST /admin/guides/{userId}/decision`)
+
+An **ADMIN** approves or rejects a guide whose application is **PENDING**. `{userId}` is the
+guide's **user** id (not the guide profile id).
+
+```json
+{ "decision": "REJECT", "reason": "Student ID photo is unreadable" }
+```
+
+- `decision` is `APPROVE` or `REJECT`. `reason` (≤ 500 chars) is optional for `APPROVE` and
+  required (non-blank) for `REJECT`.
+- **APPROVE** sets the guide to `VERIFIED` (stamping `approved_at`) and marks their PENDING school
+  rows `VERIFIED`. The guide can then publish offerings, and those appear in `GET /tours`.
+- **REJECT** sets the guide and their PENDING school rows to `REJECTED`. There is no API path back
+  to `PENDING` from `REJECTED` yet: `PATCH /guide/profile` forces `submit=false`, and
+  `POST /users/me/roles/guide` rejects accounts that already hold GUIDE (`ROLE_ALREADY_GRANTED`).
+- Every decision writes one `audit_log` row (`GUIDE_APPLICATION_DECIDED`, the admin as actor, the
+  decision and trimmed reason in metadata).
+- The decision is a conditional update on `guide_status = PENDING`, so two admins deciding at once
+  cannot both win — the second gets `409`.
+
+**Responses:** `200` `{ "userId", "status" }` · `401` no token · `403` not an ADMIN · `404` no guide
+profile for that user · `409` `GUIDE_APPLICATION_NOT_PENDING` (already decided; `currentStatus` in
+the body), `GUIDE_SELF_DECISION` (an admin deciding their own application), or
+`GUIDE_UNIVERSITY_NOT_PENDING` (no PENDING school row to verify) · `422` invalid body or a reject
+without a reason.
 
 ---
 
