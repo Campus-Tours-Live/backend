@@ -534,6 +534,21 @@ public interface ApiExamples {
                     + META
                     + "}";
 
+    String ADMIN_GUIDE_APPLICATION_LIST =
+            "{\"data\":{\"items\":[{"
+                    + "\"userId\":\"a1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"displayName\":\"Maya Chen\",\"email\":\"maya@example.com\","
+                    + "\"status\":\"PENDING\",\"submittedAt\":\"2026-11-20T18:30:00Z\","
+                    + "\"universities\":[{"
+                    + "\"universityId\":\"c1a2c3d4-0000-4000-8000-000000000003\","
+                    + "\"name\":\"University of Michigan\","
+                    + "\"schoolEmail\":\"maya@umich.edu\","
+                    + "\"degree\":\"Bachelor's Degree\",\"major\":\"History\","
+                    + "\"verificationStatus\":\"PENDING\"}]}],"
+                    + "\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},"
+                    + META
+                    + "}";
+
     String GUIDE_DECISION =
             "{\"data\":{\"userId\":\"a1a2c3d4-0000-4000-8000-000000000001\","
                     + "\"status\":\"VERIFIED\"},"
