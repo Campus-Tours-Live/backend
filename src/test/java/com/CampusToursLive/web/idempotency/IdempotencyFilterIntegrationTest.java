@@ -232,6 +232,49 @@ class IdempotencyFilterIntegrationTest {
     }
 
     @Test
+    void markedConflict_reservationDeleted_andSameKeyRetryRuns() throws Exception {
+        String key = "k-" + UUID.randomUUID();
+        String body = "{\"offeringId\":\"o1\"}";
+        FilterChain lostRace =
+                (req, resp) -> {
+                    req.setAttribute(IdempotencyFilter.SKIP_RECORDING_ATTRIBUTE, Boolean.TRUE);
+                    handler(409, "{\"code\":\"CONFLICT_CONSTRAINT\"}").doFilter(req, resp);
+                };
+
+        MockHttpServletResponse failed = new MockHttpServletResponse();
+        filter.doFilter(post("/bookings", body, key), failed, lostRace);
+
+        assertThat(failed.getStatus()).isEqualTo(409);
+        assertThat(failed.getContentAsString()).contains("CONFLICT_CONSTRAINT");
+        assertThat(rowsFor(key)).isEqualTo(0);
+
+        MockHttpServletResponse retry = new MockHttpServletResponse();
+        filter.doFilter(post("/bookings", body, key), retry, handler(201, "{\"id\":\"b1\"}"));
+
+        assertThat(retry.getStatus()).isEqualTo(201);
+        assertThat(rowsFor(key)).isEqualTo(1);
+        assertThat(handlerCalls).isEqualTo(2);
+    }
+
+    /** A business 409 (e.g. ROLE_ALREADY_GRANTED) is a final answer and must still replay. */
+    @Test
+    void unmarkedConflict_isStillRecordedAndReplayed() throws Exception {
+        String key = "k-" + UUID.randomUUID();
+        String body = "{\"offeringId\":\"o1\"}";
+
+        filter.doFilter(
+                post("/bookings", body, key),
+                new MockHttpServletResponse(),
+                handler(409, "{\"code\":\"ROLE_ALREADY_GRANTED\"}"));
+        MockHttpServletResponse replay = new MockHttpServletResponse();
+        filter.doFilter(post("/bookings", body, key), replay, handler(201, "{\"id\":\"b1\"}"));
+
+        assertThat(replay.getStatus()).isEqualTo(409);
+        assertThat(replay.getContentAsString()).contains("ROLE_ALREADY_GRANTED");
+        assertThat(handlerCalls).isEqualTo(1);
+    }
+
+    @Test
     void handlerThrows_reservationDeleted_andExceptionPropagates() {
         String key = "k-" + UUID.randomUUID();
         FilterChain boom =
