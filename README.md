@@ -348,7 +348,8 @@ Key principles:
 - **Errors:** the domain throws framework-agnostic exceptions (`ValidationException`,
   `NotFoundException`, `ForbiddenException`, `UnauthorizedException`); `GlobalExceptionHandler`
   is the single place that maps them to **RFC 7807 `application/problem+json`** — 422/404/403/401,
-  plus 409 for a constraint conflict and 500 as the catch-all. (One deliberate exception: the
+  plus 409 for a conflict (an unhandled unique/exclusion violation carries the code
+  `CONFLICT_CONSTRAINT`; other integrity errors stay 500) and 500 as the catch-all. (One deliberate exception: the
   `Idempotency-Key` filter runs before the handler and emits its own 409/422, so those do not pass
   through the handler and do not appear in the generated spec.)
 - **DTOs:** responses are immutable `record`s (e.g. `CurrentUserResponse`, `TourOfferingResponse`)
@@ -416,9 +417,10 @@ one of three outcomes:
 | **`409`**  | The first attempt is still **in flight** (a double-submit). Retry shortly.                              |
 | **`422`**  | Same key, **different request body** — a client bug, not a retry.                                       |
 
-A failed attempt (5xx or a thrown exception) **deletes** its own reservation, so an honest retry of
-the same key is not wedged behind the `409` branch; a scheduled hourly sweep reaps anything left
-after the 24-hour TTL.
+A failed attempt (5xx, a thrown exception, or a `409` with code `CONFLICT_CONSTRAINT`) **deletes**
+its own reservation, so an honest retry of the same key runs again instead of being wedged behind the
+`409` branch or replaying a lost race; a scheduled hourly sweep reaps anything left after the 24-hour
+TTL.
 
 > These three responses are produced by a filter that runs **before** `GlobalExceptionHandler`, so
 > they are not part of the springdoc-generated spec. This section is their contract.
