@@ -68,6 +68,14 @@ public class SavedTourController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = Problem.class),
                             examples = @ExampleObject(value = ApiExamples.PROBLEM_403)))
+    @ApiResponse(
+            responseCode = "422",
+            description = "page or limit is not an integer.",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = Problem.class),
+                            examples = @ExampleObject(value = ApiExamples.PROBLEM_422)))
     @GetMapping
     public ApiEnvelope<PagedResponse<TourSummaryResponse>> list(
             @Parameter(description = "Zero-based page index.")
@@ -146,6 +154,14 @@ public class SavedTourController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = Problem.class),
                             examples = @ExampleObject(value = ApiExamples.PROBLEM_404)))
+    @ApiResponse(
+            responseCode = "422",
+            description = "tourOfferingId is not a UUID.",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = Problem.class),
+                            examples = @ExampleObject(value = ApiExamples.PROBLEM_422)))
     @PutMapping("/{tourOfferingId}")
     public ApiEnvelope<SavedTourResponse> save(
             @Parameter(description = "Id of the tour offering to save (UUID).") @PathVariable
@@ -175,6 +191,14 @@ public class SavedTourController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = Problem.class),
                             examples = @ExampleObject(value = ApiExamples.PROBLEM_403)))
+    @ApiResponse(
+            responseCode = "422",
+            description = "tourOfferingId is not a UUID.",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = Problem.class),
+                            examples = @ExampleObject(value = ApiExamples.PROBLEM_422)))
     @DeleteMapping("/{tourOfferingId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unsave(

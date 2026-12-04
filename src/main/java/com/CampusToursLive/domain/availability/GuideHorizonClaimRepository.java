@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * Dedicated repository for {@link OccurrenceHorizonJob}'s per-guide claim: a {@code SELECT ... FOR
- * UPDATE SKIP LOCKED} against the guide's OWN {@code guide_profiles} row, used purely as a
+ * NO KEY UPDATE SKIP LOCKED} against the guide's OWN {@code guide_profiles} row, used purely as a
  * per-guide lock target so two scheduler instances never both materialize the same guide
  * concurrently. No CRUD on guide profiles happens through this repository — it exists only for
  * {@link #claimForUpdateSkipLocked(UUID)}.
@@ -23,9 +23,18 @@ public interface GuideHorizonClaimRepository extends JpaRepository<GuideProfileE
      * same guide) — {@code SKIP LOCKED} means this call never waits and never throws for that case.
      * The lock is held only for the lifetime of the caller's transaction (see {@link
      * GuideHorizonClaimService#claimAndRematerialize(UUID)}, {@code REQUIRES_NEW}).
+     *
+     * <p>{@code NO KEY UPDATE}, not {@code UPDATE}: inserting a rule, exception, settings or
+     * occurrence row takes a foreign-key {@code KEY SHARE} lock on this profile row. Guide writes
+     * do that while holding the advisory lock this job waits for next, so a plain {@code FOR
+     * UPDATE} claim, which conflicts with {@code KEY SHARE}, would deadlock with them. {@code NO
+     * KEY UPDATE} allows {@code KEY SHARE} but still conflicts with itself, so two schedulers still
+     * cannot claim the same guide.
      */
     @Query(
-            value = "select id from guide_profiles where id = :guideId for update skip locked",
+            value =
+                    "select id from guide_profiles where id = :guideId"
+                            + " for no key update skip locked",
             nativeQuery = true)
     List<UUID> claimForUpdateSkipLocked(@Param("guideId") UUID guideId);
 }

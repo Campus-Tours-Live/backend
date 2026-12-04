@@ -73,6 +73,41 @@ public final class ConflictException extends RuntimeException implements CodedPr
                 Map.of("role", role));
     }
 
+    /**
+     * The booking already has a review — one review per booking is enforced by {@code
+     * UNIQUE(booking_id)}. Carries the booking id so the client can locate the existing review.
+     */
+    public static ConflictException reviewAlreadyExists(String bookingId) {
+        return new ConflictException(
+                "A review already exists for this booking",
+                "REVIEW_ALREADY_EXISTS",
+                Map.of("bookingId", bookingId));
+    }
+
+    /** Only a PENDING guide application can be approved or rejected. */
+    public static ConflictException guideApplicationNotPending(String currentStatus) {
+        return new ConflictException(
+                "Guide application is not pending: " + currentStatus,
+                "GUIDE_APPLICATION_NOT_PENDING",
+                Map.of("currentStatus", currentStatus));
+    }
+
+    /** An admin must not approve or reject their own guide application. */
+    public static ConflictException guideSelfDecision() {
+        return new ConflictException(
+                "An admin cannot decide their own guide application",
+                "GUIDE_SELF_DECISION",
+                Map.of());
+    }
+
+    /** The profile changed but no PENDING university row matched the decision. */
+    public static ConflictException guideUniversityNotPending() {
+        return new ConflictException(
+                "No pending university verification to decide",
+                "GUIDE_UNIVERSITY_NOT_PENDING",
+                Map.of());
+    }
+
     public static ConflictException bookingNotConfirmedForReschedule() {
         return reschedule(
                 "Only a confirmed booking can be rescheduled",
