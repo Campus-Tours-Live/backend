@@ -15,6 +15,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /**
  * Flyway runs in order with no outOfOrder, so a database that already applied V5/V6 rejects any
  * lower version. This starts from a database migrated to V6 and checks saved_tours still applies.
+ * The upgrade stops at V7, so a later migration does not make this expect the wrong version.
  */
 @Testcontainers
 class SavedToursMigrationUpgradeTest {
@@ -27,10 +28,10 @@ class SavedToursMigrationUpgradeTest {
         MigrateResult existing = flyway().target("6").load().migrate();
         assertThat(existing.targetSchemaVersion).isEqualTo("6");
 
-        MigrateResult upgrade = flyway().load().migrate();
+        MigrateResult upgrade = flyway().target("7").load().migrate();
         assertThat(upgrade.migrationsExecuted).isEqualTo(1);
         assertThat(upgrade.targetSchemaVersion).isEqualTo("7");
-        flyway().load().validate();
+        flyway().target("7").load().validate();
 
         JdbcTemplate jdbc =
                 new JdbcTemplate(
