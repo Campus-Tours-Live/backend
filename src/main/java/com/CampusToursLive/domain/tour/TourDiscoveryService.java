@@ -69,6 +69,7 @@ public class TourDiscoveryService {
         this.mapper = mapper;
     }
 
+    /** The catalog with no price bounds. */
     @Transactional(readOnly = true)
     public Page<TourSummaryResponse> list(
             String universityIdRaw,
@@ -77,8 +78,27 @@ public class TourDiscoveryService {
             TourDiscoverySort sort,
             int page,
             int limit) {
+        return list(universityIdRaw, topicRaw, q, null, null, sort, page, limit);
+    }
+
+    /**
+     * The catalog, optionally bounded by price. {@code minPriceCents} / {@code maxPriceCents} are
+     * inclusive; {@code null} leaves that side open. A negative bound, or a min above the max, →
+     * 422.
+     */
+    @Transactional(readOnly = true)
+    public Page<TourSummaryResponse> list(
+            String universityIdRaw,
+            List<String> topicRaw,
+            String q,
+            Integer minPriceCents,
+            Integer maxPriceCents,
+            TourDiscoverySort sort,
+            int page,
+            int limit) {
         UUID universityId = parseOptionalUniversityId(universityIdRaw);
         List<TourTopic> topics = parseTopics(topicRaw);
+        requireValidPriceRange(minPriceCents, maxPriceCents);
         boolean filterByTopic = !topics.isEmpty();
         // Placeholder keeps the JPQL `in :topics` non-empty when not filtering (guard makes it
         // unused).
@@ -93,10 +113,24 @@ public class TourDiscoveryService {
                         filterByTopic,
                         topicArg,
                         query,
+                        minPriceCents,
+                        maxPriceCents,
                         PageRequest.of(safePage, capped, toSort(sort)));
 
         Lookup lookup = loadLookup(rows.getContent());
         return rows.map(o -> toSummary(o, lookup));
+    }
+
+    private static void requireValidPriceRange(Integer minPriceCents, Integer maxPriceCents) {
+        if (minPriceCents != null && minPriceCents < 0) {
+            throw new ValidationException("minPriceCents must be >= 0");
+        }
+        if (maxPriceCents != null && maxPriceCents < 0) {
+            throw new ValidationException("maxPriceCents must be >= 0");
+        }
+        if (minPriceCents != null && maxPriceCents != null && minPriceCents > maxPriceCents) {
+            throw new ValidationException("minPriceCents must not exceed maxPriceCents");
+        }
     }
 
     /**

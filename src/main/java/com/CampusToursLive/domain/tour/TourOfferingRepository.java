@@ -76,6 +76,8 @@ public interface TourOfferingRepository extends JpaRepository<TourOfferingEntity
               and u.status = com.CampusToursLive.domain.university.UniversityStatus.ACTIVE
               and o.universityId = coalesce(:universityId, o.universityId)
               and (:filterByTopic = false or o.topic in :topics)
+              and o.priceCents >= coalesce(:minPriceCents, o.priceCents)
+              and o.priceCents <= coalesce(:maxPriceCents, o.priceCents)
               and (
                 :q = ''
                 or lower(o.title) like lower(concat('%', :q, '%')) escape '!'
@@ -87,9 +89,11 @@ public interface TourOfferingRepository extends JpaRepository<TourOfferingEntity
 
     /**
      * Active offerings from approved guides at active universities — the public marketplace
-     * catalog. {@code universityId} and {@code topic} are optional filters; {@code q} matches
-     * title, description, university name, or short name (case-insensitive; LIKE wildcards in
-     * {@code q} are escaped and matched literally).
+     * catalog. {@code universityId}, {@code topic} and the price bounds are optional filters;
+     * {@code q} matches title, description, university name, or short name (case-insensitive; LIKE
+     * wildcards in {@code q} are escaped and matched literally). {@code minPriceCents} / {@code
+     * maxPriceCents} are inclusive bounds on {@code priceCents}; {@code null} leaves that side
+     * open.
      */
     @Query(
             value = "select o " + DISCOVERABLE_FROM_WHERE,
@@ -99,7 +103,19 @@ public interface TourOfferingRepository extends JpaRepository<TourOfferingEntity
             @Param("filterByTopic") boolean filterByTopic,
             @Param("topics") List<TourTopic> topics,
             @Param("q") String q,
+            @Param("minPriceCents") Integer minPriceCents,
+            @Param("maxPriceCents") Integer maxPriceCents,
             Pageable pageable);
+
+    /** The catalog with no price bounds. */
+    default Page<TourOfferingEntity> findDiscoverable(
+            UUID universityId,
+            boolean filterByTopic,
+            List<TourTopic> topics,
+            String q,
+            Pageable pageable) {
+        return findDiscoverable(universityId, filterByTopic, topics, q, null, null, pageable);
+    }
 
     @Query(
             """
