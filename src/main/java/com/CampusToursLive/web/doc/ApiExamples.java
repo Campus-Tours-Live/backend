@@ -40,6 +40,11 @@ public interface ApiExamples {
             "{\"type\":\"about:blank\",\"title\":\"This resource was modified by another request —"
                     + " please retry\",\"status\":409}";
 
+    String PROBLEM_409_CONSTRAINT =
+            "{\"type\":\"about:blank\",\"title\":\"This request conflicts with existing data —"
+                    + " please refresh and retry\",\"status\":409,"
+                    + "\"code\":\"CONFLICT_CONSTRAINT\"}";
+
     String PROBLEM_409_ROLE_ALREADY_GRANTED =
             "{\"type\":\"about:blank\",\"title\":\"Role already granted: GUIDE\",\"status\":409,"
                     + "\"code\":\"ROLE_ALREADY_GRANTED\",\"role\":\"GUIDE\","

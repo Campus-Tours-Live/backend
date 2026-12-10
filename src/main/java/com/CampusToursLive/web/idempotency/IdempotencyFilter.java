@@ -46,8 +46,9 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
  *       ContentCachingResponseWrapper}.
  *   <li><b>Finalize.</b> On success (2xx, or a 4xx business response) {@code UPDATE} the reserved
  *       row with the captured status/body so future retries replay it. On failure (status {@code >=
- *       500} or a thrown exception) {@code DELETE} the reservation so a legitimate retry is not
- *       wedged on the {@code 409} in-flight branch until the TTL expires.
+ *       500}, a thrown exception, or a response marked with {@link #SKIP_RECORDING_ATTRIBUTE})
+ *       {@code DELETE} the reservation so a legitimate retry is neither wedged on the {@code 409}
+ *       in-flight branch nor handed the same transient failure until the TTL expires.
  * </ol>
  *
  * <p><b>Per-caller scope.</b> The reserve folds the authenticated subject into {@code operation}
@@ -95,6 +96,14 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 public class IdempotencyFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(IdempotencyFilter.class);
+
+    /**
+     * Request attribute the error handler sets when a response below 500 reports a transient
+     * failure whose write was rolled back (e.g. a lost uniqueness race). The reservation is then
+     * deleted, as for a 5xx, so a retry with the same key runs instead of replaying the failure.
+     */
+    public static final String SKIP_RECORDING_ATTRIBUTE =
+            IdempotencyFilter.class.getName() + ".SKIP_RECORDING";
 
     static final String HEADER = "Idempotency-Key";
     static final Duration TTL = Duration.ofHours(24);
@@ -239,7 +248,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
 
         int status = cachingResponse.getStatus();
-        if (status >= 500) {
+        if (status >= 500 || cachedRequest.getAttribute(SKIP_RECORDING_ATTRIBUTE) != null) {
             deleteReservation(operation, key);
         } else {
             storeResponse(operation, key, status, cachingResponse.getContentAsByteArray());
