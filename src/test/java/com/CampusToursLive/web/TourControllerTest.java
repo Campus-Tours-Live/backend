@@ -71,7 +71,7 @@ class TourControllerTest {
                         List.of("en-US"),
                         List.of("Q_AND_A"),
                         true);
-        when(discovery.list(null, null, "", TourDiscoverySort.RECOMMENDED, 0, 20))
+        when(discovery.list(null, null, "", null, null, TourDiscoverySort.RECOMMENDED, 0, 20))
                 .thenReturn(new PageImpl<>(List.of(row)));
 
         mvc.perform(get("/tours"))
@@ -100,6 +100,8 @@ class TourControllerTest {
                         univId.toString(),
                         List.of("DORM_HOUSING"),
                         "dorm",
+                        500,
+                        2000,
                         TourDiscoverySort.PRICE_ASC,
                         2,
                         10))
@@ -110,10 +112,39 @@ class TourControllerTest {
                                 .param("universityId", univId.toString())
                                 .param("topic", "DORM_HOUSING")
                                 .param("q", "dorm")
+                                .param("minPriceCents", "500")
+                                .param("maxPriceCents", "2000")
                                 .param("sort", "PRICE_ASC")
                                 .param("page", "2")
                                 .param("limit", "10"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void list_omittedPriceBounds_passNull() throws Exception {
+        when(discovery.list(any(), any(), any(), isNull(), isNull(), any(), anyInt(), anyInt()))
+                .thenReturn(Page.empty());
+
+        mvc.perform(get("/tours")).andExpect(status().isOk());
+
+        verify(discovery).list(any(), any(), any(), isNull(), isNull(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void list_422_whenPriceRangeInvalid() throws Exception {
+        when(discovery.list(any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenThrow(new ValidationException("minPriceCents must not exceed maxPriceCents"));
+
+        mvc.perform(get("/tours").param("minPriceCents", "900").param("maxPriceCents", "100"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+    }
+
+    @Test
+    void list_422_whenPriceNotAnInteger() throws Exception {
+        mvc.perform(get("/tours").param("minPriceCents", "cheap"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value(422));
     }
 
     @Test
@@ -137,6 +168,8 @@ class TourControllerTest {
                         eq(List.of("GENERAL_CAMPUS", "DORM_HOUSING")),
                         any(),
                         any(),
+                        any(),
+                        any(),
                         anyInt(),
                         anyInt()))
                 .thenReturn(Page.empty());
@@ -148,6 +181,8 @@ class TourControllerTest {
                 .list(
                         any(),
                         eq(List.of("GENERAL_CAMPUS", "DORM_HOUSING")),
+                        any(),
+                        any(),
                         any(),
                         any(),
                         anyInt(),
@@ -165,6 +200,8 @@ class TourControllerTest {
                         eq(List.of("GENERAL_CAMPUS", "DORM_HOUSING")),
                         any(),
                         any(),
+                        any(),
+                        any(),
                         anyInt(),
                         anyInt()))
                 .thenReturn(Page.empty());
@@ -175,7 +212,7 @@ class TourControllerTest {
 
     @Test
     void list_unknownTopic_returns422() throws Exception {
-        when(discovery.list(any(), anyList(), any(), any(), anyInt(), anyInt()))
+        when(discovery.list(any(), anyList(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenThrow(new ValidationException("Invalid topic: NOPE"));
 
         mvc.perform(get("/tours").param("topic", "NOPE"))
@@ -185,7 +222,7 @@ class TourControllerTest {
 
     @Test
     void list_noTopicParam_stillWorks() throws Exception {
-        when(discovery.list(any(), isNull(), any(), any(), anyInt(), anyInt()))
+        when(discovery.list(any(), isNull(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(Page.empty());
 
         mvc.perform(get("/tours")).andExpect(status().isOk());
@@ -200,6 +237,8 @@ class TourControllerTest {
         when(discovery.list(
                         any(),
                         eq(List.of("GENERAL_CAMPUS", "DORM_HOUSING")),
+                        any(),
+                        any(),
                         any(),
                         any(),
                         anyInt(),
