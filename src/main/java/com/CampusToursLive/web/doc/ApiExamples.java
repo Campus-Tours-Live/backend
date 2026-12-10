@@ -40,6 +40,11 @@ public interface ApiExamples {
             "{\"type\":\"about:blank\",\"title\":\"This resource was modified by another request —"
                     + " please retry\",\"status\":409}";
 
+    String PROBLEM_409_CONSTRAINT =
+            "{\"type\":\"about:blank\",\"title\":\"This request conflicts with existing data —"
+                    + " please refresh and retry\",\"status\":409,"
+                    + "\"code\":\"CONFLICT_CONSTRAINT\"}";
+
     String PROBLEM_409_ROLE_ALREADY_GRANTED =
             "{\"type\":\"about:blank\",\"title\":\"Role already granted: GUIDE\",\"status\":409,"
                     + "\"code\":\"ROLE_ALREADY_GRANTED\",\"role\":\"GUIDE\","
@@ -558,6 +563,21 @@ public interface ApiExamples {
     String SLOT_LIST =
             "{\"data\":[{\"startAt\":\"2026-07-14T10:00:00Z\","
                     + "\"endAt\":\"2026-07-14T11:00:00Z\"}],"
+                    + META
+                    + "}";
+
+    String ADMIN_GUIDE_APPLICATION_LIST =
+            "{\"data\":{\"items\":[{"
+                    + "\"userId\":\"a1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"displayName\":\"Maya Chen\",\"email\":\"maya@example.com\","
+                    + "\"status\":\"PENDING\",\"submittedAt\":\"2026-11-20T18:30:00Z\","
+                    + "\"universities\":[{"
+                    + "\"universityId\":\"c1a2c3d4-0000-4000-8000-000000000003\","
+                    + "\"name\":\"University of Michigan\","
+                    + "\"schoolEmail\":\"maya@umich.edu\","
+                    + "\"degree\":\"Bachelor's Degree\",\"major\":\"History\","
+                    + "\"verificationStatus\":\"PENDING\"}]}],"
+                    + "\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},"
                     + META
                     + "}";
 

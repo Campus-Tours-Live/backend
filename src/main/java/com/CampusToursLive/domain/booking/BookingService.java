@@ -443,7 +443,8 @@ public class BookingService {
      * Is this integrity violation the guide/participant overlap EXCLUDE constraint firing — i.e. a
      * genuine slot race — rather than some other constraint (a booking_number UNIQUE collision, an
      * FK, a NOT NULL)? Only the former should be re-labelled as a friendly "slot taken" 422; the
-     * rest must surface as the generic 500 so they are not silently mislabelled (CTL-36).
+     * rest must reach the global handler so they are not silently mislabelled (CTL-36): a generic
+     * 409 for another unique/exclusion conflict, a 500 for anything else (CTL-143).
      */
     private static boolean isSlotConflict(DataIntegrityViolationException ex) {
         Throwable cause = ex.getMostSpecificCause();

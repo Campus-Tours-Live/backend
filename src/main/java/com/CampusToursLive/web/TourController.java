@@ -61,7 +61,7 @@ public class TourController {
                             examples = @ExampleObject(value = ApiExamples.TOUR_SUMMARY_LIST)))
     @ApiResponse(
             responseCode = "422",
-            description = "Unknown sort value.",
+            description = "Unknown sort value, or an invalid price range.",
             content =
                     @Content(
                             mediaType = "application/json",
@@ -83,6 +83,20 @@ public class TourController {
                     @RequestParam(name = "q", required = false, defaultValue = "")
                     String q,
             @Parameter(
+                            description =
+                                    "Minimum price in cents, inclusive. Omit for no lower bound."
+                                            + " Must be >= 0 and not exceed maxPriceCents.",
+                            schema = @Schema(minimum = "0"))
+                    @RequestParam(name = "minPriceCents", required = false)
+                    Integer minPriceCents,
+            @Parameter(
+                            description =
+                                    "Maximum price in cents, inclusive. Omit for no upper bound."
+                                            + " Must be >= 0.",
+                            schema = @Schema(minimum = "0"))
+                    @RequestParam(name = "maxPriceCents", required = false)
+                    Integer maxPriceCents,
+            @Parameter(
                             description = "Sort order.",
                             schema =
                                     @Schema(
@@ -102,7 +116,15 @@ public class TourController {
                     int limit) {
         TourDiscoverySort parsedSort = TourDiscoveryService.parseSort(sort);
         Page<TourSummaryResponse> result =
-                discovery.list(universityId, topic, q, parsedSort, page, limit);
+                discovery.list(
+                        universityId,
+                        topic,
+                        q,
+                        minPriceCents,
+                        maxPriceCents,
+                        parsedSort,
+                        page,
+                        limit);
         return ApiEnvelope.of(PagedResponse.of(result));
     }
 
