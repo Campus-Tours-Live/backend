@@ -80,6 +80,20 @@ public interface ApiExamples {
                     + META
                     + "}";
 
+    String REVIEW_DETAIL =
+            "{\"data\":{\"id\":\"r1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"bookingId\":\"b1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"offeringId\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"overallRating\":5,\"knowledgeRating\":5,\"communicationRating\":4,"
+                    + "\"friendlinessRating\":5,\"helpfulnessRating\":5,"
+                    + "\"comment\":\"Fantastic tour, learned a ton about the campus.\","
+                    + "\"privateFeedback\":\"The meeting-point instructions were a little unclear.\","
+                    + "\"status\":\"PUBLISHED\",\"guideResponse\":null,"
+                    + "\"createdAt\":\"2026-08-15T18:30:00Z\","
+                    + "\"publishedAt\":\"2026-08-15T18:30:00Z\"},"
+                    + META
+                    + "}";
+
     String BOOKING_LIST =
             "{\"data\":[{\"id\":\"b1a2c3d4-0000-4000-8000-000000000001\","
                     + "\"status\":\"CONFIRMED\",\"scheduledAt\":\"2026-08-01T15:00:00Z\","
@@ -536,6 +550,21 @@ public interface ApiExamples {
     String SLOT_LIST =
             "{\"data\":[{\"startAt\":\"2026-07-14T10:00:00Z\","
                     + "\"endAt\":\"2026-07-14T11:00:00Z\"}],"
+                    + META
+                    + "}";
+
+    String ADMIN_GUIDE_APPLICATION_LIST =
+            "{\"data\":{\"items\":[{"
+                    + "\"userId\":\"a1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"displayName\":\"Maya Chen\",\"email\":\"maya@example.com\","
+                    + "\"status\":\"PENDING\",\"submittedAt\":\"2026-11-20T18:30:00Z\","
+                    + "\"universities\":[{"
+                    + "\"universityId\":\"c1a2c3d4-0000-4000-8000-000000000003\","
+                    + "\"name\":\"University of Michigan\","
+                    + "\"schoolEmail\":\"maya@umich.edu\","
+                    + "\"degree\":\"Bachelor's Degree\",\"major\":\"History\","
+                    + "\"verificationStatus\":\"PENDING\"}]}],"
+                    + "\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},"
                     + META
                     + "}";
 
