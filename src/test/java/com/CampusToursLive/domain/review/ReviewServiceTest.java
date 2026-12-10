@@ -338,7 +338,7 @@ class ReviewServiceTest {
         UUID reviewerId = UUID.randomUUID();
         ReviewEntity review = publishedReview(guideId, UUID.randomUUID(), reviewerId);
         Page<ReviewEntity> page = new PageImpl<>(List.of(review));
-        when(reviews.findByGuideIdAndStatusOrderByPublishedAtDesc(
+        when(reviews.findByGuideIdAndStatusOrderByPublishedAtDescIdDesc(
                         eq(guideId), eq(ReviewStatus.PUBLISHED), any(Pageable.class)))
                 .thenReturn(page);
         UserEntity reviewer = user(reviewerId);
@@ -362,7 +362,7 @@ class ReviewServiceTest {
         UUID offeringId = UUID.randomUUID();
         UUID reviewerId = UUID.randomUUID();
         ReviewEntity review = publishedReview(UUID.randomUUID(), offeringId, reviewerId);
-        when(reviews.findByTourOfferingIdAndStatusOrderByPublishedAtDesc(
+        when(reviews.findByTourOfferingIdAndStatusOrderByPublishedAtDescIdDesc(
                         eq(offeringId), eq(ReviewStatus.PUBLISHED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review)));
         when(users.findAllById(List.of(reviewerId))).thenReturn(List.of(user(reviewerId)));
@@ -376,7 +376,7 @@ class ReviewServiceTest {
         UUID guideId = UUID.randomUUID();
         UUID reviewerId = UUID.randomUUID();
         ReviewEntity review = publishedReview(guideId, UUID.randomUUID(), reviewerId);
-        when(reviews.findByGuideIdAndStatusOrderByPublishedAtDesc(
+        when(reviews.findByGuideIdAndStatusOrderByPublishedAtDescIdDesc(
                         eq(guideId), eq(ReviewStatus.PUBLISHED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review)));
         when(users.findAllById(List.of(reviewerId))).thenReturn(List.of()); // reviewer not found
@@ -389,7 +389,7 @@ class ReviewServiceTest {
     void getGuideReviews_pageSizeClampedToMax_andNegativePageFloored() {
         UUID guideId = UUID.randomUUID();
         var pageable = org.mockito.ArgumentCaptor.forClass(Pageable.class);
-        when(reviews.findByGuideIdAndStatusOrderByPublishedAtDesc(
+        when(reviews.findByGuideIdAndStatusOrderByPublishedAtDescIdDesc(
                         eq(guideId), eq(ReviewStatus.PUBLISHED), pageable.capture()))
                 .thenReturn(new PageImpl<>(List.of()));
 

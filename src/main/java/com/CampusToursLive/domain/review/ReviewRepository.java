@@ -20,15 +20,15 @@ public interface ReviewRepository extends JpaRepository<ReviewEntity, UUID> {
     /**
      * A page of a guide's reviews in a given status, newest first. Backed by the {@code
      * ix_reviews_guide (guide_id, status)} index; used by the public guide-profile surface with
-     * {@code status = PUBLISHED}.
+     * {@code status = PUBLISHED}. Ties sort by id, so LIMIT/OFFSET pages never repeat or skip one.
      */
-    Page<ReviewEntity> findByGuideIdAndStatusOrderByPublishedAtDesc(
+    Page<ReviewEntity> findByGuideIdAndStatusOrderByPublishedAtDescIdDesc(
             UUID guideId, ReviewStatus status, Pageable pageable);
 
     /**
-     * A page of an offering's reviews in a given status, newest first; used by the public
-     * tour-detail surface with {@code status = PUBLISHED}.
+     * A page of an offering's reviews in a given status, newest first then by id; used by the
+     * public tour-detail surface with {@code status = PUBLISHED}.
      */
-    Page<ReviewEntity> findByTourOfferingIdAndStatusOrderByPublishedAtDesc(
+    Page<ReviewEntity> findByTourOfferingIdAndStatusOrderByPublishedAtDescIdDesc(
             UUID tourOfferingId, ReviewStatus status, Pageable pageable);
 }

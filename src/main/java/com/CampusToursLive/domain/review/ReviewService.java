@@ -159,7 +159,7 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public Page<PublicReviewResponse> getGuideReviews(UUID guideId, int page, int size) {
         return toPublicPage(
-                reviews.findByGuideIdAndStatusOrderByPublishedAtDesc(
+                reviews.findByGuideIdAndStatusOrderByPublishedAtDescIdDesc(
                         guideId, ReviewStatus.PUBLISHED, pageRequest(page, size)));
     }
 
@@ -170,7 +170,7 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public Page<PublicReviewResponse> getOfferingReviews(UUID offeringId, int page, int size) {
         return toPublicPage(
-                reviews.findByTourOfferingIdAndStatusOrderByPublishedAtDesc(
+                reviews.findByTourOfferingIdAndStatusOrderByPublishedAtDescIdDesc(
                         offeringId, ReviewStatus.PUBLISHED, pageRequest(page, size)));
     }
 

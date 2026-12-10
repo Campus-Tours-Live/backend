@@ -22,6 +22,9 @@ import com.CampusToursLive.domain.user.UserRepository;
 import com.CampusToursLive.web.dto.PublicReviewResponse;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,10 +120,29 @@ class ReviewReadIntegrationTest {
         assertThat(page.getContent().get(0).reviewerName()).isEqualTo("Dan");
     }
 
+    /** Tied publish times page by id (uuid byte order): no repeats or gaps across pages. */
+    @Test
+    void tiedPublishTimes_pageInIdOrder_withNoRepeatsOrGaps() {
+        Instant tied = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        List<String> expected = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            expected.add(seedReview("Tied " + i, 5, ReviewStatus.PUBLISHED, tied).toString());
+        }
+        expected.sort(Comparator.reverseOrder()); // canonical uuid strings sort in byte order
+        List<String> byGuide = new ArrayList<>();
+        List<String> byOffering = new ArrayList<>();
+        for (int p = 0; p < 3; p++) {
+            service.getGuideReviews(guide.getId(), p, 2).forEach(r -> byGuide.add(r.id()));
+            service.getOfferingReviews(offering.getId(), p, 2).forEach(r -> byOffering.add(r.id()));
+        }
+        assertThat(byGuide).containsExactlyElementsOf(expected);
+        assertThat(byOffering).containsExactlyElementsOf(expected);
+    }
+
     /**
      * Insert a PUBLISHED/REMOVED review by {@code reviewerName} against the seeded guide/offering.
      */
-    private void seedReview(
+    private UUID seedReview(
             String reviewerName, int overall, ReviewStatus status, Instant publishedAt) {
         UserEntity reviewer = users.save(user(reviewerName));
         BookingEntity booking = bookings.saveAndFlush(completedBooking(reviewer.getId()));
@@ -137,6 +159,7 @@ class ReviewReadIntegrationTest {
         r.setStatus(status);
         r.setPublishedAt(publishedAt);
         reviews.saveAndFlush(r);
+        return r.getId();
     }
 
     private static UserEntity user(String displayName) {
