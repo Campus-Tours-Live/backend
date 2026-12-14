@@ -348,7 +348,8 @@ Key principles:
 - **Errors:** the domain throws framework-agnostic exceptions (`ValidationException`,
   `NotFoundException`, `ForbiddenException`, `UnauthorizedException`); `GlobalExceptionHandler`
   is the single place that maps them to **RFC 7807 `application/problem+json`** — 422/404/403/401,
-  plus 409 for a constraint conflict and 500 as the catch-all. (One deliberate exception: the
+  plus 409 for a conflict (an unhandled unique/exclusion violation carries the code
+  `CONFLICT_CONSTRAINT`; other integrity errors stay 500) and 500 as the catch-all. (One deliberate exception: the
   `Idempotency-Key` filter runs before the handler and emits its own 409/422, so those do not pass
   through the handler and do not appear in the generated spec.)
 - **DTOs:** responses are immutable `record`s (e.g. `CurrentUserResponse`, `TourOfferingResponse`)
@@ -416,9 +417,10 @@ one of three outcomes:
 | **`409`**  | The first attempt is still **in flight** (a double-submit). Retry shortly.                              |
 | **`422`**  | Same key, **different request body** — a client bug, not a retry.                                       |
 
-A failed attempt (5xx or a thrown exception) **deletes** its own reservation, so an honest retry of
-the same key is not wedged behind the `409` branch; a scheduled hourly sweep reaps anything left
-after the 24-hour TTL.
+A failed attempt (5xx, a thrown exception, or a `409` with code `CONFLICT_CONSTRAINT`) **deletes**
+its own reservation, so an honest retry of the same key runs again instead of being wedged behind the
+`409` branch or replaying a lost race; a scheduled hourly sweep reaps anything left after the 24-hour
+TTL.
 
 > These three responses are produced by a filter that runs **before** `GlobalExceptionHandler`, so
 > they are not part of the springdoc-generated spec. This section is their contract.
@@ -477,6 +479,7 @@ envelope; errors are `application/problem+json`.
 | `GET`         | `/universities?state=`            | One state's universities (Scorecard directory)            |
 | `GET`         | `/universities/{slug}`            | Platform university profile + live-tour stats            |
 | `GET`         | `/meta/tour-topics`               | Controlled vocabulary for tour topics                     |
+| `GET`         | `/admin/guides?status=`           | List guide applications, PENDING by default (ADMIN)       |
 | `POST`        | `/admin/guides/{userId}/decision` | Approve / reject a PENDING guide application (ADMIN)      |
 
 ### Expired guide booking requests
@@ -537,6 +540,24 @@ curl -s "http://localhost:4000/v1/tours?sort=RECOMMENDED&limit=20" \
 
 See the endpoint tables above for the full request/response contract. Cross-repo integration (BFF
 `/v1` passthrough, frontend) is described in the PR that introduced this endpoint.
+
+### Guide application list (`GET /admin/guides`)
+
+An **ADMIN** lists guide applications, oldest first (ties broken by guide profile id).
+
+- `status` is `PENDING` (default), `VERIFIED` or `REJECTED`. `page` starts at 0; `limit` is 20 by
+  default and is kept between 1 and 50.
+- `guide_status` defaults to `PENDING`, so the PENDING list also requires a PENDING school row. The
+  decision endpoint needs one too, so a guide without one is not listed.
+- Each item has the `userId` for the decision endpoint, the applicant's name and email, `status`,
+  `submittedAt`, and the universities they submitted (school email, degree, major and verification
+  status). Schools that were never submitted and deleted accounts are left out.
+- `submittedAt` is the guide profile's `created_at`: onboarding creates the profile and submits the
+  application in one transaction, and a guide can onboard only once. If resubmitting is ever
+  allowed, it will need its own column.
+
+**Responses:** `200` a page of applications · `401` no token · `403` not an ADMIN · `422` unknown
+`status`, or a `page` or `limit` that is not a number.
 
 ### Guide application decision (`POST /admin/guides/{userId}/decision`)
 
