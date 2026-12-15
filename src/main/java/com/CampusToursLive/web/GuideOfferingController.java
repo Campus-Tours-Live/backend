@@ -108,6 +108,16 @@ public class GuideOfferingController {
                             schema = @Schema(implementation = Problem.class),
                             examples = @ExampleObject(value = ApiExamples.PROBLEM_403)))
     @ApiResponse(
+            responseCode = "409",
+            description =
+                    "A concurrent request created an offering with the same slug"
+                            + " (`CONFLICT_CONSTRAINT`). Safe to retry.",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = Problem.class),
+                            examples = @ExampleObject(value = ApiExamples.PROBLEM_409_CONSTRAINT)))
+    @ApiResponse(
             responseCode = "422",
             description = "Missing or invalid offering fields.",
             content =
@@ -274,6 +284,16 @@ public class GuideOfferingController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = Problem.class),
                             examples = @ExampleObject(value = ApiExamples.PROBLEM_404)))
+    @ApiResponse(
+            responseCode = "409",
+            description =
+                    "A concurrent request created an offering with the same slug"
+                            + " (`CONFLICT_CONSTRAINT`). Safe to retry.",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = Problem.class),
+                            examples = @ExampleObject(value = ApiExamples.PROBLEM_409_CONSTRAINT)))
     @PostMapping("/{id}/duplicate")
     public ApiEnvelope<TourOfferingResponse> duplicate(
             @Parameter(description = "Id (UUID) of the offering to duplicate.") @PathVariable
