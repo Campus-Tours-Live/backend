@@ -12,6 +12,7 @@ import com.CampusToursLive.web.dto.TourDetailResponse;
 import com.CampusToursLive.web.dto.TourSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -97,6 +98,20 @@ public class TourController {
                     @RequestParam(name = "maxPriceCents", required = false)
                     Integer maxPriceCents,
             @Parameter(
+                            description =
+                                    "Filter by one or more tour durations in minutes (repeatable, or"
+                                            + " comma list). Omit for no duration filter.",
+                            array =
+                                    @ArraySchema(
+                                            schema =
+                                                    @Schema(
+                                                            type = "integer",
+                                                            allowableValues = {
+                                                                "30", "45", "60", "90"
+                                                            })))
+                    @RequestParam(name = "durationMin", required = false)
+                    java.util.List<Integer> durationMin,
+            @Parameter(
                             description = "Sort order.",
                             schema =
                                     @Schema(
@@ -122,6 +137,7 @@ public class TourController {
                         q,
                         minPriceCents,
                         maxPriceCents,
+                        durationMin,
                         parsedSort,
                         page,
                         limit);
