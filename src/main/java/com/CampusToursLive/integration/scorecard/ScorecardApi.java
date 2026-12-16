@@ -1,6 +1,7 @@
 package com.CampusToursLive.integration.scorecard;
 
 import com.CampusToursLive.integration.scorecard.SchoolDirectory.SchoolRef;
+import com.CampusToursLive.integration.scorecard.UniversityDirectory.SchoolFacts;
 import com.CampusToursLive.web.MetaController.Option;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
@@ -259,6 +260,30 @@ public class ScorecardApi {
     /** Scorecard's ceiling on {@code per_page}; the directory is fetched in pages this size. */
     public static final int DIRECTORY_PAGE_SIZE = 100;
 
+    /** Undergraduate degree-seeking enrollment. */
+    static final String FIELD_UNDERGRAD_SIZE = "latest.student.size";
+
+    /** Average yearly net price after grants; already merges the public and private figures. */
+    static final String FIELD_AVG_NET_PRICE = "latest.cost.avg_net_price.overall";
+
+    /** Full yearly cost of attendance for academic-year schools. */
+    static final String FIELD_COST_OF_ATTENDANCE = "latest.cost.attendance.academic_year";
+
+    /**
+     * Everything one directory page asks for. Size and cost ride on the same request as the name
+     * and location, so adding them costs no extra calls: still about 20 a day.
+     */
+    static final String DIRECTORY_FIELDS =
+            String.join(
+                    ",",
+                    "id",
+                    "school.name",
+                    "school.city",
+                    "school.state",
+                    FIELD_UNDERGRAD_SIZE,
+                    FIELD_AVG_NET_PRICE,
+                    FIELD_COST_OF_ATTENDANCE);
+
     /**
      * One page of the whole in-boundary directory, plus upstream's own count of how many there are
      * in total.
@@ -281,9 +306,7 @@ public class ScorecardApi {
                             .uri(
                                     uri ->
                                             withinDirectory(uri.path("/schools"))
-                                                    .queryParam(
-                                                            "fields",
-                                                            "id,school.name,school.city,school.state")
+                                                    .queryParam("fields", DIRECTORY_FIELDS)
                                                     .queryParam("per_page", DIRECTORY_PAGE_SIZE)
                                                     .queryParam("page", page)
                                                     .queryParam("api_key", apiKey)
@@ -301,7 +324,11 @@ public class ScorecardApi {
                                 r.path("id").asText(""),
                                 r.path("school.name").asText(""),
                                 r.path("school.city").asText(""),
-                                r.path("school.state").asText("")));
+                                r.path("school.state").asText(""),
+                                new SchoolFacts(
+                                        wholeNumberOrNull(r.path(FIELD_UNDERGRAD_SIZE)),
+                                        wholeNumberOrNull(r.path(FIELD_AVG_NET_PRICE)),
+                                        wholeNumberOrNull(r.path(FIELD_COST_OF_ATTENDANCE)))));
             }
             return new DirectoryPage(rows, total.asInt());
         } catch (Exception ex) {
@@ -311,7 +338,20 @@ public class ScorecardApi {
     }
 
     /** One row exactly as Scorecard returned it, including its state, before any bucketing. */
-    public record DirectoryRow(String id, String name, String city, String state) {}
+    public record DirectoryRow(
+            String id, String name, String city, String state, SchoolFacts facts) {}
+
+    /**
+     * A non-negative whole number from a Scorecard field, or {@code null} when the field is
+     * missing, null, not a number, negative or out of range. Missing means unknown and must never
+     * become 0: a missing net price read as $0 would match every budget.
+     */
+    static Integer wholeNumberOrNull(JsonNode node) {
+        if (!node.isNumber()) return null;
+        double value = node.asDouble();
+        if (!Double.isFinite(value) || value < 0 || value > Integer.MAX_VALUE) return null;
+        return (int) Math.round(value);
+    }
 
     /** A page of directory rows beside upstream's total for the whole filtered set. */
     public record DirectoryPage(List<DirectoryRow> rows, int total) {}
