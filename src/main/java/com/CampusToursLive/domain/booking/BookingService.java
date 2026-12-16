@@ -20,11 +20,15 @@ import com.CampusToursLive.web.dto.BookingDetailResponse;
 import com.CampusToursLive.web.dto.CancelBookingRequest;
 import com.CampusToursLive.web.dto.CartItemResponse;
 import com.CampusToursLive.web.dto.CreateBookingRequest;
+import com.CampusToursLive.web.dto.GuideBookingDetailResponse;
+import com.CampusToursLive.web.dto.GuideBookingStatusEventResponse;
+import com.CampusToursLive.web.dto.GuidePendingActionsResponse;
 import com.CampusToursLive.web.dto.PendingActionsResponse;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Participant booking domain: dashboard reads (CTL-13), the create/cancel writes (CTL-19), and the
  * booking cart (CTL-31 — DRAFT bookings assembled item by item, submitted atomically at checkout).
- * Guide accept/decline, reschedule proposals, and payment integration are still deferred.
+ * Guide accept/decline of PENDING_GUIDE_ACCEPTANCE bookings (inbox) lives here too. Payment and
+ * reschedule resolve are still deferred (propose is CTL-50).
  *
  * <p>The {@code guideId} on both {@code BookingEntity} and {@code TourOfferingEntity} is the {@code
  * guide_profiles.id} primary key, not the user id — resolving to a display name requires a two-step
@@ -69,12 +74,8 @@ public class BookingService {
             List.of(BookingStatus.PENDING_PAYMENT_AUTH, BookingStatus.PAYMENT_ACTION_REQUIRED);
 
     /**
-     * Statuses that hold a slot — mirrors the WHERE clause of the DB exclusion constraints.
-     * Package-private (not {@code private}) so {@link SlotGenerationService} can subtract the SAME
-     * set of held bookings from candidate slots — a CONFIRMED-only view (like {@link
-     * BookingRepository
-     * #findByGuideIdAndStatusAndScheduledStartAtGreaterThanEqualOrderByScheduledStartAtAsc}, used
-     * by Task 7) would under-count what actually occupies a guide's calendar.
+     * Statuses that hold a slot (DB exclusion mirrors). Package-private for {@link
+     * SlotGenerationService}; other packages use {@link #slotHoldingStatuses()}.
      */
     static final List<BookingStatus> SLOT_HOLDING_STATUSES =
             List.of(
@@ -83,6 +84,10 @@ public class BookingService {
                     BookingStatus.PAYMENT_ACTION_REQUIRED,
                     BookingStatus.CONFIRMED,
                     BookingStatus.IN_PROGRESS);
+
+    public static List<BookingStatus> slotHoldingStatuses() {
+        return SLOT_HOLDING_STATUSES;
+    }
 
     /** Statuses a participant may cancel from (before the tour starts). */
     private static final List<BookingStatus> PARTICIPANT_CANCELLABLE_STATUSES =
@@ -208,13 +213,18 @@ public class BookingService {
             // the audit row's FK needs the booking row in place, and flushing here is what
             // lets this catch actually see an exclusion-constraint race.
             bookings.saveAndFlush(b);
-        } catch (DataIntegrityViolationException raceLost) {
-            // A concurrent request won the slot between our pre-check and the insert —
-            // the exclusion constraint is the source of truth.
+        } catch (DataIntegrityViolationException ex) {
+            // A concurrent request won the slot between our pre-check and the insert — the
+            // exclusion constraint is the source of truth. Only THAT is a slot race; any other
+            // integrity violation propagates to the generic handler rather than being mislabelled.
+            if (!isSlotConflict(ex)) {
+                throw ex;
+            }
             throw new ValidationException(
                     "That time slot was just taken — please pick another time");
         }
-        recordTransition(b, null, participant.getId(), "PARTICIPANT_CREATED");
+        recordTransition(
+                b, null, BookingActor.PARTICIPANT, participant.getId(), "PARTICIPANT_CREATED");
         return toDetailResponse(b);
     }
 
@@ -249,7 +259,12 @@ public class BookingService {
             b.setCancellationReason(cleanFreeText(req.reason(), "reason"));
         }
         bookings.save(b);
-        recordTransition(b, previous, participant.getId(), "PARTICIPANT_CANCELLED");
+        recordTransition(
+                b,
+                previous,
+                BookingActor.PARTICIPANT,
+                participant.getId(),
+                "PARTICIPANT_CANCELLED");
         return toDetailResponse(b);
     }
 
@@ -293,7 +308,7 @@ public class BookingService {
         requireNoCartOverlaps(b, cartItems(participant.getId()));
         // Flush so the audit row's FK sees the booking row (assigned id → deferred insert).
         bookings.saveAndFlush(b);
-        recordTransition(b, null, participant.getId(), "CART_ITEM_ADDED");
+        recordTransition(b, null, BookingActor.PARTICIPANT, participant.getId(), "CART_ITEM_ADDED");
         return toCartItem(b);
     }
 
@@ -428,12 +443,22 @@ public class BookingService {
         }
         try {
             bookings.saveAllAndFlush(items);
-        } catch (DataIntegrityViolationException raceLost) {
+        } catch (DataIntegrityViolationException ex) {
+            // Only an exclusion-constraint race is a "slot taken" case; other integrity violations
+            // propagate to the generic handler rather than being mislabelled (CTL-36).
+            if (!isSlotConflict(ex)) {
+                throw ex;
+            }
             throw new ValidationException(
                     "One or more time slots were just taken — please review your cart");
         }
         for (BookingEntity b : items) {
-            recordTransition(b, BookingStatus.DRAFT, participant.getId(), "CART_CHECKOUT");
+            recordTransition(
+                    b,
+                    BookingStatus.DRAFT,
+                    BookingActor.PARTICIPANT,
+                    participant.getId(),
+                    "CART_CHECKOUT");
         }
         return toDetailResponses(items);
     }
@@ -472,8 +497,7 @@ public class BookingService {
         b.setAcceptanceModeSnap(AcceptanceMode.MANUAL);
         b.setScheduledStartAt(start);
         b.setScheduledEndAt(end);
-        b.setReservedStartAt(start.minus(Duration.ofMinutes(guideSettings.getBufferBeforeMin())));
-        b.setReservedEndAt(end.plus(Duration.ofMinutes(guideSettings.getBufferAfterMin())));
+        applyReservedInterval(b, guideSettings);
         // Price snapshot — no payments yet, so fees and taxes are zero and the guide
         // amount equals the total (see class javadoc).
         b.setBasePriceCents(offering.getPriceCents());
@@ -508,6 +532,35 @@ public class BookingService {
     private static void promoteToPending(BookingEntity b) {
         b.setStatus(BookingStatus.PENDING_GUIDE_ACCEPTANCE);
         b.setGuideResponseDeadlineAt(Instant.now().plus(GUIDE_RESPONSE_WINDOW));
+    }
+
+    /**
+     * Derives the guide-reserved interval from the booking's SCHEDULED interval and the guide's
+     * current buffers (CTL-36). The reserved bounds are ALWAYS a pure function of scheduledStart /
+     * scheduledEnd and the buffers — never set independently — so the create path ({@link
+     * #buildDraftBooking}) and the checkout re-snapshot ({@link #revalidateCartItem}) cannot drift.
+     * Requires scheduledStart and scheduledEnd to already be set on {@code b}.
+     */
+    private static void applyReservedInterval(
+            BookingEntity b, GuideBookingSettingsEntity settings) {
+        b.setReservedStartAt(
+                b.getScheduledStartAt().minus(Duration.ofMinutes(settings.getBufferBeforeMin())));
+        b.setReservedEndAt(
+                b.getScheduledEndAt().plus(Duration.ofMinutes(settings.getBufferAfterMin())));
+    }
+
+    /**
+     * Is this integrity violation the guide/participant overlap EXCLUDE constraint firing — i.e. a
+     * genuine slot race — rather than some other constraint (a booking_number UNIQUE collision, an
+     * FK, a NOT NULL)? Only the former should be re-labelled as a friendly "slot taken" 422; the
+     * rest must surface as the generic 500 so they are not silently mislabelled (CTL-36).
+     */
+    private static boolean isSlotConflict(DataIntegrityViolationException ex) {
+        Throwable cause = ex.getMostSpecificCause();
+        String message = cause != null ? cause.getMessage() : null;
+        return message != null
+                && (message.contains("excl_guide_no_overlap")
+                        || message.contains("excl_participant_no_overlap"));
     }
 
     /** Friendly 422s for conflicts with slot-holding bookings (DB constraints are the backstop). */
@@ -614,10 +667,10 @@ public class BookingService {
         b.setCurrency(offering.getCurrency());
         Instant end = b.getScheduledStartAt().plus(Duration.ofMinutes(offering.getDurationMin()));
         b.setScheduledEndAt(end);
-        b.setReservedStartAt(
-                b.getScheduledStartAt()
-                        .minus(Duration.ofMinutes(guideSettings.getBufferBeforeMin())));
-        b.setReservedEndAt(end.plus(Duration.ofMinutes(guideSettings.getBufferAfterMin())));
+        // Recompute the reserved interval from the (possibly re-snapshotted) scheduled interval and
+        // the guide's CURRENT buffers — scheduledStart is immutable at checkout, but scheduledEnd
+        // and both buffers can change, so reservedStart AND reservedEnd are both re-derived here.
+        applyReservedInterval(b, guideSettings);
 
         // CTL-54 Task 6: re-check containment at checkout — the guide's availability can change
         // (or the re-snapshot above can change the scheduled end) between add-to-cart and
@@ -763,25 +816,324 @@ public class BookingService {
         return trimmed;
     }
 
-    /** Append one row to the booking_status_history audit trail. */
-    /** Append a participant-actor row to the booking_status_history audit trail. */
-    private void recordTransition(
-            BookingEntity b, BookingStatus previous, UUID actorUserId, String reasonCode) {
-        recordTransition(b, previous, BookingActor.PARTICIPANT, actorUserId, reasonCode);
+    // ---------------------------------------------------------------------------
+    // Guide inbox (accept / decline)
+    // ---------------------------------------------------------------------------
+
+    /** Inbox filter: pending response queue, confirmed upcoming, past outcomes, or inbox both. */
+    public enum GuideBookingFilter {
+        PENDING,
+        UPCOMING,
+        PAST,
+        ALL;
+
+        public static GuideBookingFilter fromParam(String raw) {
+            if (raw == null || raw.isBlank()) return ALL;
+            return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+                case "pending" -> PENDING;
+                case "upcoming" -> UPCOMING;
+                case "past" -> PAST;
+                case "all" -> ALL;
+                default ->
+                        throw new ValidationException(
+                                "filter must be one of: pending, upcoming, past, all");
+            };
+        }
     }
 
-    /** Append one row to the booking_status_history audit trail with an explicit actor. */
+    private static final List<BookingStatus> PAST_TERMINAL_STATUSES =
+            List.of(
+                    BookingStatus.COMPLETED,
+                    BookingStatus.PARTICIPANT_NO_SHOW,
+                    BookingStatus.GUIDE_NO_SHOW);
+
+    private static final List<BookingStatus> PAST_OVERDUE_STATUSES =
+            List.of(BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS);
+
+    /**
+     * List this guide's bookings for the inbox. {@code pending} = awaiting accept/decline; {@code
+     * upcoming} = CONFIRMED or IN_PROGRESS ending now or later; {@code past} = completed / no-show
+     * / overdue confirmed (newest first); {@code all} = pending + upcoming only.
+     */
+    @Transactional(readOnly = true)
+    public List<GuideBookingDetailResponse> listForGuide(
+            UserEntity guideUser, GuideBookingFilter filter) {
+        GuideProfileEntity guide = requireGuideProfile(guideUser);
+        Instant now = Instant.now();
+        List<BookingEntity> rows =
+                switch (filter) {
+                    case PENDING -> bookings.findActionablePendingForGuide(guide.getId(), now);
+                    case UPCOMING ->
+                            bookings
+                                    .findByGuideIdAndStatusInAndScheduledEndAtGreaterThanEqualOrderByScheduledStartAtAsc(
+                                            guide.getId(),
+                                            List.of(
+                                                    BookingStatus.CONFIRMED,
+                                                    BookingStatus.IN_PROGRESS),
+                                            now);
+                    case PAST -> {
+                        List<BookingEntity> terminal =
+                                bookings.findByGuideIdAndStatusInOrderByScheduledStartAtDesc(
+                                        guide.getId(), PAST_TERMINAL_STATUSES);
+                        List<BookingEntity> overdue =
+                                bookings
+                                        .findByGuideIdAndStatusInAndScheduledEndAtLessThanOrderByScheduledStartAtDesc(
+                                                guide.getId(), PAST_OVERDUE_STATUSES, now);
+                        yield mergeByScheduledStartDesc(terminal, overdue);
+                    }
+                    case ALL -> {
+                        List<BookingEntity> pending =
+                                bookings.findActionablePendingForGuide(guide.getId(), now);
+                        List<BookingEntity> upcoming =
+                                bookings
+                                        .findByGuideIdAndStatusInAndScheduledEndAtGreaterThanEqualOrderByScheduledStartAtAsc(
+                                                guide.getId(),
+                                                List.of(
+                                                        BookingStatus.CONFIRMED,
+                                                        BookingStatus.IN_PROGRESS),
+                                                now);
+                        yield mergeByScheduledStart(pending, upcoming);
+                    }
+                };
+        return rows.stream().map(this::toGuideDetailResponse).toList();
+    }
+
+    /** Fetch one booking owned by this guide, including the status audit trail. */
+    @Transactional(readOnly = true)
+    public GuideBookingDetailResponse getForGuide(UserEntity guideUser, UUID bookingId) {
+        GuideProfileEntity guide = requireGuideProfile(guideUser);
+        BookingEntity b =
+                bookings.findByIdAndGuideId(bookingId, guide.getId())
+                        .orElseThrow(() -> new NotFoundException("Booking not found"));
+        List<GuideBookingStatusEventResponse> history =
+                statusHistory.findByBookingIdOrderByCreatedAtAsc(b.getId()).stream()
+                        .map(this::toGuideStatusEvent)
+                        .toList();
+        return toGuideDetailResponse(b, history);
+    }
+
+    /**
+     * Accept a pending booking. Idempotent when already CONFIRMED for this guide. Rejects when the
+     * response deadline has passed.
+     */
+    @Transactional
+    public GuideBookingDetailResponse acceptBooking(UserEntity guideUser, UUID bookingId) {
+        GuideProfileEntity guide = requireGuideProfile(guideUser);
+        BookingEntity b =
+                bookings.findByIdAndGuideId(bookingId, guide.getId())
+                        .orElseThrow(() -> new NotFoundException("Booking not found"));
+
+        if (b.getStatus() == BookingStatus.CONFIRMED) {
+            return toGuideDetailResponse(b); // idempotent
+        }
+        if (b.getStatus() != BookingStatus.PENDING_GUIDE_ACCEPTANCE) {
+            throw new ValidationException("This booking can no longer be accepted");
+        }
+        Instant deadline = b.getGuideResponseDeadlineAt();
+        if (deadline != null && !deadline.isAfter(Instant.now())) {
+            throw new ValidationException("The response window for this booking has expired");
+        }
+
+        BookingStatus previous = b.getStatus();
+        b.setStatus(BookingStatus.CONFIRMED);
+        b.setConfirmedAt(Instant.now());
+        b.setGuideResponseDeadlineAt(null);
+        bookings.save(b);
+        recordTransition(b, previous, BookingActor.GUIDE, guideUser.getId(), "GUIDE_ACCEPTED");
+        return toGuideDetailResponse(b);
+    }
+
+    /**
+     * Decline a pending booking. Idempotent when already DECLINED_BY_GUIDE for this guide. Frees
+     * the reserved slot by leaving SLOT_HOLDING_STATUSES.
+     */
+    @Transactional
+    public GuideBookingDetailResponse declineBooking(
+            UserEntity guideUser, UUID bookingId, CancelBookingRequest req) {
+        GuideProfileEntity guide = requireGuideProfile(guideUser);
+        BookingEntity b =
+                bookings.findByIdAndGuideId(bookingId, guide.getId())
+                        .orElseThrow(() -> new NotFoundException("Booking not found"));
+
+        if (b.getStatus() == BookingStatus.DECLINED_BY_GUIDE) {
+            return toGuideDetailResponse(b); // idempotent
+        }
+        if (b.getStatus() != BookingStatus.PENDING_GUIDE_ACCEPTANCE) {
+            throw new ValidationException("This booking can no longer be declined");
+        }
+        Instant deadline = b.getGuideResponseDeadlineAt();
+        if (deadline != null && !deadline.isAfter(Instant.now())) {
+            throw new ValidationException("The response window for this booking has expired");
+        }
+
+        BookingStatus previous = b.getStatus();
+        b.setStatus(BookingStatus.DECLINED_BY_GUIDE);
+        b.setGuideResponseDeadlineAt(null);
+        b.setCancellationActor(BookingActor.GUIDE);
+        b.setCancelledAt(Instant.now());
+        if (req != null) {
+            b.setCancellationReason(cleanFreeText(req.reason(), "reason"));
+        }
+        bookings.save(b);
+        recordTransition(b, previous, BookingActor.GUIDE, guideUser.getId(), "GUIDE_DECLINED");
+        return toGuideDetailResponse(b);
+    }
+
+    /**
+     * Cancel a confirmed tour before it starts. Idempotent when already CANCELLED_BY_GUIDE.
+     * Optional reason body.
+     */
+    @Transactional
+    public GuideBookingDetailResponse cancelConfirmedBooking(
+            UserEntity guideUser, UUID bookingId, CancelBookingRequest req) {
+        GuideProfileEntity guide = requireGuideProfile(guideUser);
+        BookingEntity b =
+                bookings.findByIdAndGuideId(bookingId, guide.getId())
+                        .orElseThrow(() -> new NotFoundException("Booking not found"));
+
+        if (b.getStatus() == BookingStatus.CANCELLED_BY_GUIDE) {
+            return toGuideDetailResponse(b); // idempotent
+        }
+        if (b.getStatus() != BookingStatus.CONFIRMED) {
+            throw new ValidationException("This booking can no longer be cancelled");
+        }
+        if (!b.getScheduledStartAt().isAfter(Instant.now())) {
+            throw new ValidationException(
+                    "This booking has already started and can no longer be cancelled");
+        }
+
+        BookingStatus previous = b.getStatus();
+        b.setStatus(BookingStatus.CANCELLED_BY_GUIDE);
+        b.setCancellationActor(BookingActor.GUIDE);
+        b.setCancelledAt(Instant.now());
+        if (req != null) {
+            b.setCancellationReason(cleanFreeText(req.reason(), "reason"));
+        }
+        bookings.save(b);
+        recordTransition(b, previous, BookingActor.GUIDE, guideUser.getId(), "GUIDE_CANCELLED");
+        return toGuideDetailResponse(b);
+    }
+
+    /** Count bookings awaiting this guide's accept/decline (dashboard badge / pending nav). */
+    @Transactional(readOnly = true)
+    public GuidePendingActionsResponse getPendingActionsForGuide(UserEntity guideUser) {
+        GuideProfileEntity guide = requireGuideProfile(guideUser);
+        long pending = bookings.countActionablePendingForGuide(guide.getId(), Instant.now());
+        return new GuidePendingActionsResponse(pending);
+    }
+
+    /**
+     * Mark a started confirmed tour as completed. Idempotent when already COMPLETED for this guide.
+     */
+    @Transactional
+    public GuideBookingDetailResponse completeBooking(UserEntity guideUser, UUID bookingId) {
+        GuideProfileEntity guide = requireGuideProfile(guideUser);
+        BookingEntity b =
+                bookings.findByIdAndGuideId(bookingId, guide.getId())
+                        .orElseThrow(() -> new NotFoundException("Booking not found"));
+
+        if (b.getStatus() == BookingStatus.COMPLETED) {
+            return toGuideDetailResponse(b); // idempotent
+        }
+        requireStartedConfirmedTour(b);
+
+        BookingStatus previous = b.getStatus();
+        Instant now = Instant.now();
+        b.setStatus(BookingStatus.COMPLETED);
+        b.setCompletedAt(now);
+        bookings.save(b);
+        recordTransition(
+                b, previous, BookingActor.GUIDE, guideUser.getId(), "GUIDE_MARKED_COMPLETED");
+        return toGuideDetailResponse(b);
+    }
+
+    /**
+     * Mark a started confirmed tour as participant no-show. Idempotent when already
+     * PARTICIPANT_NO_SHOW. Optional reason body.
+     */
+    @Transactional
+    public GuideBookingDetailResponse markParticipantNoShow(
+            UserEntity guideUser, UUID bookingId, CancelBookingRequest req) {
+        GuideProfileEntity guide = requireGuideProfile(guideUser);
+        BookingEntity b =
+                bookings.findByIdAndGuideId(bookingId, guide.getId())
+                        .orElseThrow(() -> new NotFoundException("Booking not found"));
+
+        if (b.getStatus() == BookingStatus.PARTICIPANT_NO_SHOW) {
+            return toGuideDetailResponse(b); // idempotent
+        }
+        requireStartedConfirmedTour(b);
+
+        BookingStatus previous = b.getStatus();
+        Instant now = Instant.now();
+        b.setStatus(BookingStatus.PARTICIPANT_NO_SHOW);
+        b.setCancellationActor(BookingActor.GUIDE);
+        b.setCancelledAt(now);
+        if (req != null) {
+            b.setCancellationReason(cleanFreeText(req.reason(), "reason"));
+        }
+        bookings.save(b);
+        recordTransition(
+                b,
+                previous,
+                BookingActor.GUIDE,
+                guideUser.getId(),
+                "GUIDE_MARKED_PARTICIPANT_NO_SHOW");
+        return toGuideDetailResponse(b);
+    }
+
+    /** CONFIRMED or IN_PROGRESS with scheduled start at or before now. */
+    private static void requireStartedConfirmedTour(BookingEntity b) {
+        if (b.getStatus() != BookingStatus.CONFIRMED
+                && b.getStatus() != BookingStatus.IN_PROGRESS) {
+            throw new ValidationException("This booking cannot be updated");
+        }
+        if (b.getScheduledStartAt().isAfter(Instant.now())) {
+            throw new ValidationException("This tour has not started yet");
+        }
+    }
+
+    private static List<BookingEntity> mergeByScheduledStart(
+            List<BookingEntity> a, List<BookingEntity> b) {
+        java.util.ArrayList<BookingEntity> out = new java.util.ArrayList<>(a.size() + b.size());
+        out.addAll(a);
+        out.addAll(b);
+        out.sort(java.util.Comparator.comparing(BookingEntity::getScheduledStartAt));
+        return out;
+    }
+
+    private static List<BookingEntity> mergeByScheduledStartDesc(
+            List<BookingEntity> a, List<BookingEntity> b) {
+        java.util.ArrayList<BookingEntity> out = new java.util.ArrayList<>(a.size() + b.size());
+        out.addAll(a);
+        out.addAll(b);
+        out.sort(java.util.Comparator.comparing(BookingEntity::getScheduledStartAt).reversed());
+        return out;
+    }
+
+    private GuideProfileEntity requireGuideProfile(UserEntity user) {
+        return guides.findByUserId(user.getId())
+                .orElseThrow(
+                        () ->
+                                new ValidationException(
+                                        "No guide profile — complete guide onboarding first"));
+    }
+
+    // ---------------------------------------------------------------------------
+    // Shared helpers
+    // ---------------------------------------------------------------------------
+
     private void recordTransition(
             BookingEntity b,
             BookingStatus previous,
-            BookingActor actor,
+            BookingActor actorType,
             UUID actorUserId,
             String reasonCode) {
         BookingStatusHistoryEntity h = new BookingStatusHistoryEntity();
         h.setBookingId(b.getId());
         h.setPreviousStatus(previous);
         h.setNewStatus(b.getStatus());
-        h.setActorType(actor);
+        h.setActorType(actorType);
         h.setActorUserId(actorUserId);
         h.setReasonCode(reasonCode);
         statusHistory.save(h);
@@ -950,6 +1302,50 @@ public class BookingService {
                 b.getCurrency());
     }
 
+    private GuideBookingDetailResponse toGuideDetailResponse(BookingEntity b) {
+        return toGuideDetailResponse(b, null);
+    }
+
+    private GuideBookingDetailResponse toGuideDetailResponse(
+            BookingEntity b, List<GuideBookingStatusEventResponse> statusHistoryEvents) {
+        String offeringTitle = resolveOfferingTitle(b.getTourOfferingId());
+        String participantName = resolveParticipantName(b.getParticipantUserId());
+        String universityName = resolveUniversityName(b.getUniversityId());
+        int durationMin =
+                (int) Duration.between(b.getScheduledStartAt(), b.getScheduledEndAt()).toMinutes();
+        String guideResponseDeadline =
+                b.getGuideResponseDeadlineAt() != null
+                        ? b.getGuideResponseDeadlineAt().toString()
+                        : null;
+
+        return new GuideBookingDetailResponse(
+                b.getId().toString(),
+                b.getBookingNumber(),
+                b.getStatus().displayStatus(),
+                b.getScheduledStartAt().toString(),
+                b.getTourOfferingId().toString(),
+                offeringTitle,
+                participantName,
+                b.getParticipantNotes(),
+                guideResponseDeadline,
+                universityName,
+                durationMin,
+                b.getBasePriceCents(),
+                b.getCurrency(),
+                statusHistoryEvents);
+    }
+
+    private GuideBookingStatusEventResponse toGuideStatusEvent(BookingStatusHistoryEntity h) {
+        String previous =
+                h.getPreviousStatus() != null ? h.getPreviousStatus().displayStatus() : null;
+        return new GuideBookingStatusEventResponse(
+                h.getNewStatus().displayStatus(),
+                previous,
+                h.getActorType().name(),
+                h.getReasonCode(),
+                h.getCreatedAt().toString());
+    }
+
     private static List<UUID> distinctIds(
             List<BookingEntity> list, Function<BookingEntity, UUID> idOf) {
         return list.stream().map(idOf).distinct().toList();
@@ -986,6 +1382,10 @@ public class BookingService {
                 .flatMap(users::findById)
                 .map(UserEntity::getDisplayName)
                 .orElse("");
+    }
+
+    private String resolveParticipantName(UUID participantUserId) {
+        return users.findById(participantUserId).map(UserEntity::getDisplayName).orElse("");
     }
 
     private String resolveUniversityName(UUID universityId) {
