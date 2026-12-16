@@ -65,6 +65,11 @@ public class SecurityConfig {
                                                 // anonymous visitor came to look at.
                                                 "/universities",
                                                 "/universities/**",
+                                                // Published reviews on a guide/offering page —
+                                                // public for the same reason: marketplace content
+                                                // an anonymous visitor reads before signing in.
+                                                "/guides/*/reviews",
+                                                "/offerings/*/reviews",
                                                 // A guide's public tour list — marketplace content
                                                 // a visitor reads before booking.
                                                 "/guides/*/tours",
@@ -84,6 +89,11 @@ public class SecurityConfig {
                                                 // anonymous visitor came to look at.
                                                 "/universities",
                                                 "/universities/**",
+                                                // Published reviews on a guide/offering page —
+                                                // public for the same reason: marketplace content
+                                                // an anonymous visitor reads before signing in.
+                                                "/guides/*/reviews",
+                                                "/offerings/*/reviews",
                                                 // A guide's public tour list — see the GET block;
                                                 // HEAD kept public too so a metadata request never
                                                 // forces a logout.
