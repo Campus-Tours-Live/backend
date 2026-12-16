@@ -1452,7 +1452,7 @@ class BookingServiceTest {
         UUID uid = UUID.randomUUID();
         BookingEntity item = cartItemFor(uid, futureStart());
         stubAvailableCartLookups(item);
-        when(offerings.findById(item.getTourOfferingId())).thenReturn(Optional.empty());
+        when(offerings.findAllById(any())).thenReturn(List.of());
 
         CartItemResponse cart = service().getCart(uid).get(0);
 
@@ -1467,14 +1467,14 @@ class BookingServiceTest {
         BookingEntity item = cartItemFor(uid, futureStart());
         stubAvailableCartLookups(item);
 
-        when(universities.findById(item.getUniversityId())).thenReturn(Optional.empty());
+        when(universities.findAllById(any())).thenReturn(List.of());
         CartItemResponse missing = service().getCart(uid).get(0);
         assertEquals("", missing.universityName());
         assertEquals("TOUR_UNAVAILABLE", missing.cartStatus());
 
         UniversityEntity paused = university(item.getUniversityId(), "Test University");
         paused.setStatus(UniversityStatus.PAUSED);
-        when(universities.findById(item.getUniversityId())).thenReturn(Optional.of(paused));
+        when(universities.findAllById(any())).thenReturn(List.of(paused));
         assertEquals("TOUR_UNAVAILABLE", service().getCart(uid).get(0).cartStatus());
     }
 
@@ -1483,7 +1483,7 @@ class BookingServiceTest {
         UUID uid = UUID.randomUUID();
         BookingEntity item = cartItemFor(uid, futureStart());
         stubAvailableCartLookups(item);
-        when(guides.findById(item.getGuideId())).thenReturn(Optional.empty());
+        when(guides.findAllById(any())).thenReturn(List.of());
 
         CartItemResponse cart = service().getCart(uid).get(0);
 
