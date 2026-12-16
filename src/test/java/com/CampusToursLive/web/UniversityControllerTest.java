@@ -11,6 +11,7 @@ import com.CampusToursLive.domain.university.UniversityReadService;
 import com.CampusToursLive.error.ValidationException;
 import com.CampusToursLive.integration.scorecard.UniversityDirectory;
 import com.CampusToursLive.integration.scorecard.UniversityDirectory.DirectorySchool;
+import com.CampusToursLive.integration.scorecard.UniversityDirectory.SchoolFacts;
 import com.CampusToursLive.integration.scorecard.UniversityDirectory.Snapshot;
 import com.CampusToursLive.web.dto.ApiEnvelope;
 import com.CampusToursLive.web.dto.StateUniversitiesResponse;
@@ -32,6 +33,9 @@ import org.springframework.web.server.ResponseStatusException;
 /** The browsable directory's two endpoints: the state summary and one state's list. */
 class UniversityControllerTest {
 
+    /** Real values, so the tests below would notice if they leaked into a response. */
+    private static final SchoolFacts FACTS = new SchoolFacts(4_535, 14_815, 85_960);
+
     private static Snapshot snapshotWith(Map<String, List<String>> namesByState) {
         Map<String, List<DirectorySchool>> byState = new LinkedHashMap<>();
         for (String code : UniversityDirectory.US_STATE_CODES) {
@@ -39,7 +43,7 @@ class UniversityControllerTest {
             byState.put(
                     code,
                     names.stream()
-                            .map(n -> new DirectorySchool(n + "-id", n, "Somewhere"))
+                            .map(n -> new DirectorySchool(n + "-id", n, "Somewhere", FACTS))
                             .toList());
         }
         return new Snapshot(byState);
@@ -266,7 +270,13 @@ class UniversityControllerTest {
         mvcOver(reads)
                 .perform(get("/universities").param("state", "CA"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.state").value("CA"));
+                .andExpect(jsonPath("$.data.state").value("CA"))
+                // Size and cost are internal until matching ships (CTL-148/149): the state list
+                // keeps exactly id, name and city.
+                .andExpect(jsonPath("$.data.universities[0].id").value("Stanford University-id"))
+                .andExpect(jsonPath("$.data.universities[0].facts").doesNotExist())
+                .andExpect(jsonPath("$.data.universities[0].undergradSize").doesNotExist())
+                .andExpect(jsonPath("$.data.universities[0].avgNetPriceUsd").doesNotExist());
 
         Mockito.verifyNoInteractions(reads);
     }

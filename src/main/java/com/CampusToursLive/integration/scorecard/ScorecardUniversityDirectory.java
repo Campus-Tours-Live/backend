@@ -120,6 +120,8 @@ public class ScorecardUniversityDirectory implements UniversityDirectory {
 
         int unusable = 0;
         int offMap = 0;
+        int unknownSize = 0;
+        int unknownNetPrice = 0;
         for (DirectoryRow row : rows) {
             if (row.id().isBlank() || row.name().isBlank()) {
                 unusable++;
@@ -130,7 +132,9 @@ public class ScorecardUniversityDirectory implements UniversityDirectory {
                 offMap++;
                 continue;
             }
-            bucket.add(new DirectorySchool(row.id(), row.name(), row.city()));
+            bucket.add(new DirectorySchool(row.id(), row.name(), row.city(), row.facts()));
+            if (row.facts().undergradSize() == null) unknownSize++;
+            if (row.facts().avgNetPriceUsd() == null) unknownNetPrice++;
         }
 
         Comparator<DirectorySchool> byName =
@@ -144,11 +148,13 @@ public class ScorecardUniversityDirectory implements UniversityDirectory {
 
         log.info(
                 "Scorecard directory: {} schools across {} states and DC ({} in territories,"
-                        + " {} unusable rows).",
+                        + " {} unusable rows; size unknown for {}, net price unknown for {}).",
                 rows.size() - unusable - offMap,
                 US_STATE_CODES.size() - 1,
                 offMap,
-                unusable);
+                unusable,
+                unknownSize,
+                unknownNetPrice);
 
         return new Snapshot(Collections.unmodifiableMap(sealed));
     }
