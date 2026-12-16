@@ -40,6 +40,11 @@ public interface ApiExamples {
             "{\"type\":\"about:blank\",\"title\":\"This resource was modified by another request —"
                     + " please retry\",\"status\":409}";
 
+    String PROBLEM_409_CONSTRAINT =
+            "{\"type\":\"about:blank\",\"title\":\"This request conflicts with existing data —"
+                    + " please refresh and retry\",\"status\":409,"
+                    + "\"code\":\"CONFLICT_CONSTRAINT\"}";
+
     String PROBLEM_409_ROLE_ALREADY_GRANTED =
             "{\"type\":\"about:blank\",\"title\":\"Role already granted: GUIDE\",\"status\":409,"
                     + "\"code\":\"ROLE_ALREADY_GRANTED\",\"role\":\"GUIDE\","
@@ -52,6 +57,11 @@ public interface ApiExamples {
     String PROBLEM_409_ROLE_NOT_ELIGIBLE_PARTICIPANT =
             "{\"type\":\"about:blank\",\"title\":\"Not eligible for role: PARTICIPANT\","
                     + "\"status\":409,\"code\":\"ROLE_NOT_ELIGIBLE\",\"role\":\"PARTICIPANT\"}";
+
+    String PROBLEM_409_GUIDE_NOT_PENDING =
+            "{\"type\":\"about:blank\","
+                    + "\"title\":\"Guide application is not pending: VERIFIED\",\"status\":409,"
+                    + "\"code\":\"GUIDE_APPLICATION_NOT_PENDING\",\"currentStatus\":\"VERIFIED\"}";
 
     String PROBLEM_422 =
             "{\"type\":\"about:blank\",\"title\":\"Validation failed\",\"status\":422,"
@@ -84,6 +94,19 @@ public interface ApiExamples {
                     + META
                     + "}";
 
+    String REVIEW_LIST =
+            "{\"data\":{\"items\":[{\"id\":\"r1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"guideId\":\"g1a2c3d4-0000-4000-8000-000000000003\","
+                    + "\"offeringId\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"reviewerName\":\"Pat P.\",\"overallRating\":5,\"knowledgeRating\":5,"
+                    + "\"communicationRating\":4,\"friendlinessRating\":5,\"helpfulnessRating\":5,"
+                    + "\"comment\":\"Fantastic tour, learned a ton about the campus.\","
+                    + "\"guideResponse\":null,\"createdAt\":\"2026-08-15T18:30:00Z\","
+                    + "\"publishedAt\":\"2026-08-15T18:30:00Z\"}],"
+                    + "\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},"
+                    + META
+                    + "}";
+
     String BOOKING_LIST =
             "{\"data\":[{\"id\":\"b1a2c3d4-0000-4000-8000-000000000001\","
                     + "\"status\":\"CONFIRMED\",\"scheduledAt\":\"2026-08-01T15:00:00Z\","
@@ -105,6 +128,101 @@ public interface ApiExamples {
                     + "\"guideResponseDeadline\":null,"
                     + "\"universityName\":\"North Coast University\",\"durationMin\":60,"
                     + "\"priceCents\":4200,\"currency\":\"USD\"},"
+                    + META
+                    + "}";
+
+    String GUIDE_PENDING_ACTIONS = "{\"data\":{\"pendingAcceptance\":2}," + META + "}";
+
+    String GUIDE_BOOKING_DETAIL =
+            "{\"data\":{\"id\":\"b1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"bookingNumber\":\"CTL-2026-00042\","
+                    + "\"status\":\"WAITING_FOR_GUIDE\",\"scheduledAt\":\"2026-08-01T15:00:00Z\","
+                    + "\"offeringId\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"offeringTitle\":\"North Campus highlights\","
+                    + "\"participantName\":\"Sam Rivera\","
+                    + "\"participantNotes\":\"Please meet at the main gate.\","
+                    + "\"guideResponseDeadline\":\"2026-07-30T15:00:00Z\","
+                    + "\"universityName\":\"North Coast University\",\"durationMin\":60,"
+                    + "\"priceCents\":4200,\"currency\":\"USD\"},"
+                    + META
+                    + "}";
+
+    String GUIDE_BOOKING_ACTION_PREFIX =
+            "{\"data\":{\"id\":\"b1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"bookingNumber\":\"CTL-2026-00042\",\"status\":";
+    String GUIDE_BOOKING_ACTION_FIELDS =
+            ",\"scheduledAt\":\"2026-08-01T15:00:00Z\","
+                    + "\"offeringId\":\"a1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"offeringTitle\":\"North Campus highlights\","
+                    + "\"participantName\":\"Sam Rivera\",\"participantNotes\":null,"
+                    + "\"universityName\":\"North Coast University\",\"durationMin\":60,"
+                    + "\"priceCents\":4200,\"currency\":\"USD\",\"guideResponseDeadline\":";
+    String GUIDE_BOOKING_ACCEPTED =
+            GUIDE_BOOKING_ACTION_PREFIX
+                    + "\"CONFIRMED\""
+                    + GUIDE_BOOKING_ACTION_FIELDS
+                    + "null},"
+                    + META
+                    + "}";
+    String GUIDE_BOOKING_DECLINED =
+            GUIDE_BOOKING_ACTION_PREFIX
+                    + "\"CANCELLED\""
+                    + GUIDE_BOOKING_ACTION_FIELDS
+                    + "\"2026-07-30T15:00:00Z\"},"
+                    + META
+                    + "}";
+    String GUIDE_BOOKING_COMPLETED =
+            GUIDE_BOOKING_ACTION_PREFIX
+                    + "\"COMPLETED\""
+                    + GUIDE_BOOKING_ACTION_FIELDS
+                    + "null},"
+                    + META
+                    + "}";
+    String GUIDE_BOOKING_NO_SHOW =
+            GUIDE_BOOKING_ACTION_PREFIX
+                    + "\"PARTICIPANT_NO_SHOW\""
+                    + GUIDE_BOOKING_ACTION_FIELDS
+                    + "null},"
+                    + META
+                    + "}";
+    String GUIDE_BOOKING_CANCELLED =
+            GUIDE_BOOKING_ACTION_PREFIX
+                    + "\"CANCELLED\""
+                    + GUIDE_BOOKING_ACTION_FIELDS
+                    + "null},"
+                    + META
+                    + "}";
+
+    String GUIDE_BOOKING_FULL_DETAIL =
+            "{\"data\":{\"id\":\"b1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"bookingNumber\":\"CTL-2026-00042\","
+                    + "\"status\":\"CONFIRMED\",\"scheduledAt\":\"2026-08-01T15:00:00Z\","
+                    + "\"offeringId\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"offeringTitle\":\"North Campus highlights\","
+                    + "\"participantName\":\"Sam Rivera\","
+                    + "\"participantNotes\":\"Please meet at the main gate.\","
+                    + "\"guideResponseDeadline\":null,"
+                    + "\"universityName\":\"North Coast University\",\"durationMin\":60,"
+                    + "\"priceCents\":4200,\"currency\":\"USD\","
+                    + "\"statusHistory\":[{\"status\":\"WAITING_FOR_GUIDE\",\"previousStatus\":null,"
+                    + "\"actor\":\"PARTICIPANT\",\"reasonCode\":\"PARTICIPANT_CREATED\","
+                    + "\"occurredAt\":\"2026-07-29T10:00:00Z\"},"
+                    + "{\"status\":\"CONFIRMED\",\"previousStatus\":\"WAITING_FOR_GUIDE\","
+                    + "\"actor\":\"GUIDE\",\"reasonCode\":\"GUIDE_ACCEPTED\","
+                    + "\"occurredAt\":\"2026-07-29T11:00:00Z\"}]},"
+                    + META
+                    + "}";
+
+    String GUIDE_BOOKING_LIST =
+            "{\"data\":[{\"id\":\"b1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"bookingNumber\":\"CTL-2026-00042\","
+                    + "\"status\":\"WAITING_FOR_GUIDE\",\"scheduledAt\":\"2026-08-01T15:00:00Z\","
+                    + "\"offeringId\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"offeringTitle\":\"North Campus highlights\","
+                    + "\"participantName\":\"Sam Rivera\",\"participantNotes\":null,"
+                    + "\"guideResponseDeadline\":\"2026-07-30T15:00:00Z\","
+                    + "\"universityName\":\"North Coast University\",\"durationMin\":60,"
+                    + "\"priceCents\":4200,\"currency\":\"USD\"}],"
                     + META
                     + "}";
 
@@ -445,6 +563,27 @@ public interface ApiExamples {
     String SLOT_LIST =
             "{\"data\":[{\"startAt\":\"2026-07-14T10:00:00Z\","
                     + "\"endAt\":\"2026-07-14T11:00:00Z\"}],"
+                    + META
+                    + "}";
+
+    String ADMIN_GUIDE_APPLICATION_LIST =
+            "{\"data\":{\"items\":[{"
+                    + "\"userId\":\"a1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"displayName\":\"Maya Chen\",\"email\":\"maya@example.com\","
+                    + "\"status\":\"PENDING\",\"submittedAt\":\"2026-11-20T18:30:00Z\","
+                    + "\"universities\":[{"
+                    + "\"universityId\":\"c1a2c3d4-0000-4000-8000-000000000003\","
+                    + "\"name\":\"University of Michigan\","
+                    + "\"schoolEmail\":\"maya@umich.edu\","
+                    + "\"degree\":\"Bachelor's Degree\",\"major\":\"History\","
+                    + "\"verificationStatus\":\"PENDING\"}]}],"
+                    + "\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},"
+                    + META
+                    + "}";
+
+    String GUIDE_DECISION =
+            "{\"data\":{\"userId\":\"a1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"status\":\"VERIFIED\"},"
                     + META
                     + "}";
 
