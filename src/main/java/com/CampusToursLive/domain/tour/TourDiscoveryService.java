@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,7 +70,7 @@ public class TourDiscoveryService {
         this.mapper = mapper;
     }
 
-    /** The catalog with no price bounds. */
+    /** The catalog with no price bounds and no duration filter. */
     @Transactional(readOnly = true)
     public Page<TourSummaryResponse> list(
             String universityIdRaw,
@@ -78,13 +79,14 @@ public class TourDiscoveryService {
             TourDiscoverySort sort,
             int page,
             int limit) {
-        return list(universityIdRaw, topicRaw, q, null, null, sort, page, limit);
+        return list(universityIdRaw, topicRaw, q, null, null, null, sort, page, limit);
     }
 
     /**
-     * The catalog, optionally bounded by price. {@code minPriceCents} / {@code maxPriceCents} are
-     * inclusive; {@code null} leaves that side open. A negative bound, or a min above the max, →
-     * 422.
+     * The catalog, optionally filtered by price and duration. {@code minPriceCents} / {@code
+     * maxPriceCents} are inclusive; {@code null} leaves that side open. A negative bound, or a min
+     * above the max, → 422. A tour matches {@code durationRaw} if its duration is any of the
+     * values; {@code null} or empty means no duration filter, and an unsupported value → 422.
      */
     @Transactional(readOnly = true)
     public Page<TourSummaryResponse> list(
@@ -93,12 +95,15 @@ public class TourDiscoveryService {
             String q,
             Integer minPriceCents,
             Integer maxPriceCents,
+            List<Integer> durationRaw,
             TourDiscoverySort sort,
             int page,
             int limit) {
         UUID universityId = parseOptionalUniversityId(universityIdRaw);
         List<TourTopic> topics = parseTopics(topicRaw);
         requireValidPriceRange(minPriceCents, maxPriceCents);
+        List<Integer> durations = parseDurations(durationRaw);
+        boolean filterByDuration = !durations.isEmpty();
         boolean filterByTopic = !topics.isEmpty();
         // Placeholder keeps the JPQL `in :topics` non-empty when not filtering (guard makes it
         // unused).
@@ -115,6 +120,8 @@ public class TourDiscoveryService {
                         query,
                         minPriceCents,
                         maxPriceCents,
+                        filterByDuration,
+                        filterByDuration ? durations : List.of(0),
                         PageRequest.of(safePage, capped, toSort(sort)));
 
         Lookup lookup = loadLookup(rows.getContent());
@@ -138,6 +145,16 @@ public class TourDiscoveryService {
         if (minPriceCents != null && maxPriceCents != null && minPriceCents > maxPriceCents) {
             throw new ValidationException("minPriceCents must not exceed maxPriceCents");
         }
+    }
+
+    /** Distinct requested durations; an empty result means "no duration filter". */
+    private static List<Integer> parseDurations(List<Integer> raw) {
+        if (raw == null) return List.of();
+        List<Integer> out = raw.stream().filter(Objects::nonNull).distinct().toList();
+        if (!TourOfferingService.DURATIONS.containsAll(out)) {
+            throw new ValidationException("durationMin must be one of 30, 45, 60, 90");
+        }
+        return out;
     }
 
     /**
