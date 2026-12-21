@@ -171,6 +171,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
 
@@ -247,6 +249,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
 
@@ -306,6 +310,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
 
@@ -335,10 +341,18 @@ class TourDiscoveryServiceTest {
     @Test
     void list_passesPriceBoundsToRepository() {
         when(offerings.findDiscoverable(
-                        any(), anyBoolean(), anyList(), any(), any(), any(), any(Pageable.class)))
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        service().list(null, null, "", 500, 2000, TourDiscoverySort.RECOMMENDED, 0, 20);
+        service().list(null, null, "", 500, 2000, null, TourDiscoverySort.RECOMMENDED, 0, 20);
 
         verify(offerings)
                 .findDiscoverable(
@@ -348,16 +362,26 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         eq(500),
                         eq(2000),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class));
     }
 
     @Test
     void list_allowsEqualMinAndMaxPrice() {
         when(offerings.findDiscoverable(
-                        any(), anyBoolean(), anyList(), any(), any(), any(), any(Pageable.class)))
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        service().list(null, null, "", 3000, 3000, TourDiscoverySort.RECOMMENDED, 0, 20);
+        service().list(null, null, "", 3000, 3000, null, TourDiscoverySort.RECOMMENDED, 0, 20);
 
         verify(offerings)
                 .findDiscoverable(
@@ -367,6 +391,8 @@ class TourDiscoveryServiceTest {
                         any(),
                         eq(3000),
                         eq(3000),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class));
     }
 
@@ -382,6 +408,7 @@ class TourDiscoveryServiceTest {
                                         "",
                                         -1,
                                         null,
+                                        null,
                                         TourDiscoverySort.RECOMMENDED,
                                         0,
                                         20));
@@ -395,6 +422,7 @@ class TourDiscoveryServiceTest {
                                         "",
                                         null,
                                         -1,
+                                        null,
                                         TourDiscoverySort.RECOMMENDED,
                                         0,
                                         20));
@@ -413,6 +441,7 @@ class TourDiscoveryServiceTest {
                                         "",
                                         900,
                                         100,
+                                        null,
                                         TourDiscoverySort.RECOMMENDED,
                                         0,
                                         20));
@@ -422,7 +451,15 @@ class TourDiscoveryServiceTest {
     @Test
     void list_clampsLimitToFifty() {
         when(offerings.findDiscoverable(
-                        any(), anyBoolean(), anyList(), any(), any(), any(), any(Pageable.class)))
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         service().list(null, null, "", TourDiscoverySort.RECOMMENDED, 0, 100);
@@ -430,14 +467,30 @@ class TourDiscoveryServiceTest {
         ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
         verify(offerings)
                 .findDiscoverable(
-                        eq(null), eq(false), anyList(), eq(""), isNull(), isNull(), page.capture());
+                        eq(null),
+                        eq(false),
+                        anyList(),
+                        eq(""),
+                        isNull(),
+                        isNull(),
+                        anyBoolean(),
+                        any(),
+                        page.capture());
         assertEquals(50, page.getValue().getPageSize());
     }
 
     @Test
     void list_clampsLimitToOne_whenBelowMinimum() {
         when(offerings.findDiscoverable(
-                        any(), anyBoolean(), anyList(), any(), any(), any(), any(Pageable.class)))
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         service().list(null, null, "", TourDiscoverySort.RECOMMENDED, 0, 0);
@@ -445,7 +498,15 @@ class TourDiscoveryServiceTest {
         ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
         verify(offerings)
                 .findDiscoverable(
-                        eq(null), eq(false), anyList(), eq(""), isNull(), isNull(), page.capture());
+                        eq(null),
+                        eq(false),
+                        anyList(),
+                        eq(""),
+                        isNull(),
+                        isNull(),
+                        anyBoolean(),
+                        any(),
+                        page.capture());
         assertEquals(1, page.getValue().getPageSize());
     }
 
@@ -480,6 +541,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -493,6 +556,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class));
     }
 
@@ -525,7 +590,15 @@ class TourDiscoveryServiceTest {
     @EnumSource(TourDiscoverySort.class)
     void list_everySortEndsWithUniqueIdTiebreaker(TourDiscoverySort sort) {
         when(offerings.findDiscoverable(
-                        any(), anyBoolean(), anyList(), any(), any(), any(), any(Pageable.class)))
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         service().list(null, null, "", sort, 0, 20);
@@ -533,7 +606,15 @@ class TourDiscoveryServiceTest {
         ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
         verify(offerings)
                 .findDiscoverable(
-                        eq(null), eq(false), anyList(), eq(""), isNull(), isNull(), page.capture());
+                        eq(null),
+                        eq(false),
+                        anyList(),
+                        eq(""),
+                        isNull(),
+                        isNull(),
+                        anyBoolean(),
+                        any(),
+                        page.capture());
         List<Sort.Order> orders = page.getValue().getSort().toList();
         Sort.Order last = orders.get(orders.size() - 1);
         assertEquals("id", last.getProperty());
@@ -543,7 +624,15 @@ class TourDiscoveryServiceTest {
     private void assertFirstSortOrder(
             TourDiscoverySort sort, String property, Sort.Direction direction) {
         when(offerings.findDiscoverable(
-                        any(), anyBoolean(), anyList(), any(), any(), any(), any(Pageable.class)))
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         service().list(null, null, "", sort, 0, 20);
@@ -551,7 +640,15 @@ class TourDiscoveryServiceTest {
         ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
         verify(offerings)
                 .findDiscoverable(
-                        eq(null), eq(false), anyList(), eq(""), isNull(), isNull(), page.capture());
+                        eq(null),
+                        eq(false),
+                        anyList(),
+                        eq(""),
+                        isNull(),
+                        isNull(),
+                        anyBoolean(),
+                        any(),
+                        page.capture());
         Sort.Order first = page.getValue().getSort().iterator().next();
         assertEquals(property, first.getProperty());
         assertEquals(direction, first.getDirection());
@@ -640,6 +737,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -653,6 +752,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class));
     }
 
@@ -665,6 +766,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -678,6 +781,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class));
     }
 
@@ -774,6 +879,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
         service().list(null, null, "", TourDiscoverySort.RECOMMENDED, 0, 20);
@@ -785,6 +892,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class));
     }
 
@@ -797,6 +906,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
         service()
@@ -815,6 +926,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class));
     }
 
@@ -835,6 +948,8 @@ class TourDiscoveryServiceTest {
                         eq(""),
                         isNull(),
                         isNull(),
+                        anyBoolean(),
+                        any(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
         stubGuideUserUniversity(gid, uid, univId, false);
@@ -959,7 +1074,15 @@ class TourDiscoveryServiceTest {
         TourOfferingEntity row = offering(oid, gid, universityId);
         row.setLanguages("[\"en-us\",\"EN-US\"]");
         when(offerings.findDiscoverable(
-                        any(), anyBoolean(), anyList(), any(), any(), any(), any(Pageable.class)))
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
         stubGuideUserUniversity(gid, uid, universityId, true);
 
@@ -1008,5 +1131,93 @@ class TourDiscoveryServiceTest {
         when(offerings.findDiscoverableById(oid)).thenReturn(Optional.of(row));
         stubGuideUserUniversity(gid, uid, univId, true);
         return service().getById(oid);
+    }
+
+    @Test
+    void list_passesDistinctDurationsToRepository() {
+        when(offerings.findDiscoverable(
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        service()
+                .list(
+                        null,
+                        null,
+                        "",
+                        null,
+                        null,
+                        Arrays.asList(30, null, 45, 30),
+                        TourDiscoverySort.RECOMMENDED,
+                        0,
+                        20);
+
+        verify(offerings)
+                .findDiscoverable(
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        eq(true),
+                        eq(List.of(30, 45)),
+                        any(Pageable.class));
+    }
+
+    @Test
+    void list_treatsEmptyDurationsAsNoFilter() {
+        when(offerings.findDiscoverable(
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        service().list(null, null, "", null, null, List.of(), TourDiscoverySort.RECOMMENDED, 0, 20);
+
+        verify(offerings)
+                .findDiscoverable(
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        eq(false),
+                        eq(List.of(0)),
+                        any(Pageable.class));
+    }
+
+    @Test
+    void list_rejectsUnsupportedDuration() {
+        assertThatThrownBy(
+                        () ->
+                                service()
+                                        .list(
+                                                null,
+                                                null,
+                                                "",
+                                                null,
+                                                null,
+                                                List.of(30, 75),
+                                                TourDiscoverySort.RECOMMENDED,
+                                                0,
+                                                20))
+                .isInstanceOf(ValidationException.class)
+                .hasMessage("durationMin must be one of 30, 45, 60, 90");
+        verifyNoInteractions(offerings);
     }
 }

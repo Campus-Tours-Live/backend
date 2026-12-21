@@ -7,6 +7,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.CampusToursLive.integration.scorecard.SchoolDirectory.SchoolRef;
+import com.CampusToursLive.integration.scorecard.UniversityDirectory.SchoolFacts;
 import com.CampusToursLive.web.MetaController.Option;
 import java.util.List;
 import org.hamcrest.Matchers;
@@ -86,7 +87,10 @@ class ScorecardApiTest {
                                 {"metadata":{"total":1944,"page":2},
                                  "results":[
                                    {"id":243744,"school.name":"Stanford University",
-                                    "school.city":"Stanford","school.state":"CA"}
+                                    "school.city":"Stanford","school.state":"CA",
+                                    "latest.student.size":7841,
+                                    "latest.cost.avg_net_price.overall":16597,
+                                    "latest.cost.attendance.academic_year":87833}
                                  ]}
                                 """,
                                 MediaType.APPLICATION_JSON));
@@ -97,7 +101,11 @@ class ScorecardApiTest {
         assertThat(page.rows())
                 .containsExactly(
                         new ScorecardApi.DirectoryRow(
-                                "243744", "Stanford University", "Stanford", "CA"));
+                                "243744",
+                                "Stanford University",
+                                "Stanford",
+                                "CA",
+                                new SchoolFacts(7841, 16597, 87833)));
         f.server().verify();
     }
 
@@ -125,6 +133,78 @@ class ScorecardApiTest {
                                 MediaType.APPLICATION_JSON));
 
         assertThat(f.api().directoryPage(0).rows()).hasSize(3);
+    }
+
+    /**
+     * Size and cost ride on the request that already fetches the names, so adding them costs no
+     * extra calls. Asserted on the wire: a field only arrives if it is in the query string.
+     */
+    @Test
+    void directoryPage_asksForSizeAndCostInTheSameSingleRequest() {
+        Fixture f = fixture("KEY");
+        f.server()
+                .expect(
+                        requestTo(
+                                Matchers.allOf(
+                                        Matchers.containsString("latest.student.size"),
+                                        Matchers.containsString(
+                                                "latest.cost.avg_net_price.overall"),
+                                        Matchers.containsString(
+                                                "latest.cost.attendance.academic_year"))))
+                .andRespond(
+                        withSuccess(
+                                "{\"metadata\":{\"total\":0},\"results\":[]}",
+                                MediaType.APPLICATION_JSON));
+
+        f.api().directoryPage(0);
+
+        f.server().verify(); // exactly the one expected request, no follow-up calls
+    }
+
+    /**
+     * Scorecard leaves a value out, sends null, or sends a suppression marker when it has no
+     * figure. All of those are unknown (null), never 0: a missing net price read as $0 would match
+     * every budget. A reported 0 is kept as 0.
+     */
+    @Test
+    void directoryPage_treatsMissingOrUnusableSizeAndCostAsUnknown() {
+        Fixture f = fixture("KEY");
+        f.server()
+                .expect(requestTo(Matchers.containsString("/schools")))
+                .andRespond(
+                        withSuccess(
+                                """
+                                {"metadata":{"total":5},
+                                 "results":[
+                                   {"id":1,"school.name":"Absent","school.state":"CA"},
+                                   {"id":2,"school.name":"Nulls","school.state":"CA",
+                                    "latest.student.size":null,
+                                    "latest.cost.avg_net_price.overall":null,
+                                    "latest.cost.attendance.academic_year":null},
+                                   {"id":3,"school.name":"Odd","school.state":"CA",
+                                    "latest.student.size":"PrivacySuppressed",
+                                    "latest.cost.avg_net_price.overall":-5,
+                                    "latest.cost.attendance.academic_year":1e12},
+                                   {"id":4,"school.name":"Overflow","school.state":"CA",
+                                    "latest.student.size":1e400},
+                                   {"id":5,"school.name":"Edges","school.state":"CA",
+                                    "latest.student.size":0,
+                                    "latest.cost.avg_net_price.overall":14814.6,
+                                    "latest.cost.attendance.academic_year":85960}
+                                 ]}
+                                """,
+                                MediaType.APPLICATION_JSON));
+
+        List<ScorecardApi.DirectoryRow> rows = f.api().directoryPage(0).rows();
+
+        assertThat(rows)
+                .extracting(ScorecardApi.DirectoryRow::facts)
+                .containsExactly(
+                        SchoolFacts.UNKNOWN,
+                        SchoolFacts.UNKNOWN,
+                        SchoolFacts.UNKNOWN,
+                        SchoolFacts.UNKNOWN,
+                        new SchoolFacts(0, 14815, 85960));
     }
 
     @Test
