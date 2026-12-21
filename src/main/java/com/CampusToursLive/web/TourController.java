@@ -112,6 +112,13 @@ public class TourController {
                     @RequestParam(name = "durationMin", required = false)
                     java.util.List<Integer> durationMin,
             @Parameter(
+                            description =
+                                    "Filter by one or more language tags (BCP-47, e.g. en-US, es;"
+                                            + " repeatable, or comma list). A tour matches if it"
+                                            + " offers any of them. Omit for no language filter.")
+                    @RequestParam(name = "language", required = false)
+                    java.util.List<String> language,
+            @Parameter(
                             description = "Sort order.",
                             schema =
                                     @Schema(
@@ -138,6 +145,7 @@ public class TourController {
                         minPriceCents,
                         maxPriceCents,
                         durationMin,
+                        language,
                         parsedSort,
                         page,
                         limit);

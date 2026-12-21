@@ -13,7 +13,7 @@ import java.util.Locale;
 public final class SupportedLanguages {
 
     public static final List<String> TAGS =
-            List.of("en-US", "es", "zh", "fr", "de", "ja", "ko", "ar", "hi", "pt");
+            List.of("en-US", "es", "zh", "fr", "de", "ja", "ko", "ar", "hi", "pt", "it");
 
     private SupportedLanguages() {}
 

@@ -80,6 +80,11 @@ public interface TourOfferingRepository extends JpaRepository<TourOfferingEntity
               and o.priceCents <= coalesce(:maxPriceCents, o.priceCents)
               and (:filterByDuration = false or o.durationMin in :durations)
               and (
+                :filterByLanguage = false
+                or function('jsonb_exists_any', o.languages,
+                            function('string_to_array', cast(:languagesCsv as string), ',')) = true
+              )
+              and (
                 :q = ''
                 or lower(o.title) like lower(concat('%', :q, '%')) escape '!'
                 or lower(o.description) like lower(concat('%', :q, '%')) escape '!'
@@ -94,7 +99,9 @@ public interface TourOfferingRepository extends JpaRepository<TourOfferingEntity
      * filters; {@code q} matches title, description, university name, or short name
      * (case-insensitive; LIKE wildcards in {@code q} are escaped and matched literally). {@code
      * minPriceCents} / {@code maxPriceCents} are inclusive bounds on {@code priceCents}; {@code
-     * null} leaves that side open.
+     * null} leaves that side open. With {@code filterByLanguage}, an offering matches if its {@code
+     * languages} array contains any tag in {@code languagesCsv} (comma-separated; BCP-47 tags never
+     * contain a comma), via Postgres {@code jsonb_exists_any}.
      */
     @Query(
             value = "select o " + DISCOVERABLE_FROM_WHERE,
@@ -108,9 +115,11 @@ public interface TourOfferingRepository extends JpaRepository<TourOfferingEntity
             @Param("maxPriceCents") Integer maxPriceCents,
             @Param("filterByDuration") boolean filterByDuration,
             @Param("durations") List<Integer> durations,
+            @Param("filterByLanguage") boolean filterByLanguage,
+            @Param("languagesCsv") String languagesCsv,
             Pageable pageable);
 
-    /** The catalog with no price bounds and no duration filter. */
+    /** The catalog with no price bounds and no duration or language filter. */
     default Page<TourOfferingEntity> findDiscoverable(
             UUID universityId,
             boolean filterByTopic,
@@ -118,7 +127,17 @@ public interface TourOfferingRepository extends JpaRepository<TourOfferingEntity
             String q,
             Pageable pageable) {
         return findDiscoverable(
-                universityId, filterByTopic, topics, q, null, null, false, List.of(0), pageable);
+                universityId,
+                filterByTopic,
+                topics,
+                q,
+                null,
+                null,
+                false,
+                List.of(0),
+                false,
+                "",
+                pageable);
     }
 
     @Query(

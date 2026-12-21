@@ -79,14 +79,17 @@ public class TourDiscoveryService {
             TourDiscoverySort sort,
             int page,
             int limit) {
-        return list(universityIdRaw, topicRaw, q, null, null, null, sort, page, limit);
+        return list(universityIdRaw, topicRaw, q, null, null, null, null, sort, page, limit);
     }
 
     /**
      * The catalog, optionally filtered by price and duration. {@code minPriceCents} / {@code
      * maxPriceCents} are inclusive; {@code null} leaves that side open. A negative bound, or a min
      * above the max, → 422. A tour matches {@code durationRaw} if its duration is any of the
-     * values; {@code null} or empty means no duration filter, and an unsupported value → 422.
+     * values; {@code null} or empty means no duration filter, and an unsupported value → 422. A
+     * tour matches {@code languageRaw} if it offers any of the tags (full-tag match after BCP-47
+     * canonicalisation, so {@code en-US} does not match {@code en-GB}); {@code null} or empty means
+     * no language filter, and a malformed tag → 422.
      */
     @Transactional(readOnly = true)
     public Page<TourSummaryResponse> list(
@@ -96,6 +99,7 @@ public class TourDiscoveryService {
             Integer minPriceCents,
             Integer maxPriceCents,
             List<Integer> durationRaw,
+            List<String> languageRaw,
             TourDiscoverySort sort,
             int page,
             int limit) {
@@ -104,6 +108,8 @@ public class TourDiscoveryService {
         requireValidPriceRange(minPriceCents, maxPriceCents);
         List<Integer> durations = parseDurations(durationRaw);
         boolean filterByDuration = !durations.isEmpty();
+        List<String> languages = SupportedLanguages.requireSupported(languageRaw);
+        boolean filterByLanguage = !languages.isEmpty();
         boolean filterByTopic = !topics.isEmpty();
         // Placeholder keeps the JPQL `in :topics` non-empty when not filtering (guard makes it
         // unused).
@@ -122,6 +128,8 @@ public class TourDiscoveryService {
                         maxPriceCents,
                         filterByDuration,
                         filterByDuration ? durations : List.of(0),
+                        filterByLanguage,
+                        String.join(",", languages),
                         PageRequest.of(safePage, capped, toSort(sort)));
 
         Lookup lookup = loadLookup(rows.getContent());

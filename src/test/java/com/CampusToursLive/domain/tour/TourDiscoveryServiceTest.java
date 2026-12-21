@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -173,6 +175,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
 
@@ -251,6 +255,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
 
@@ -312,6 +318,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
 
@@ -349,10 +357,12 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        service().list(null, null, "", 500, 2000, null, TourDiscoverySort.RECOMMENDED, 0, 20);
+        service().list(null, null, "", 500, 2000, null, null, TourDiscoverySort.RECOMMENDED, 0, 20);
 
         verify(offerings)
                 .findDiscoverable(
@@ -364,6 +374,8 @@ class TourDiscoveryServiceTest {
                         eq(2000),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
     }
 
@@ -378,10 +390,13 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        service().list(null, null, "", 3000, 3000, null, TourDiscoverySort.RECOMMENDED, 0, 20);
+        service()
+                .list(null, null, "", 3000, 3000, null, null, TourDiscoverySort.RECOMMENDED, 0, 20);
 
         verify(offerings)
                 .findDiscoverable(
@@ -393,6 +408,8 @@ class TourDiscoveryServiceTest {
                         eq(3000),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
     }
 
@@ -409,6 +426,7 @@ class TourDiscoveryServiceTest {
                                         -1,
                                         null,
                                         null,
+                                        null,
                                         TourDiscoverySort.RECOMMENDED,
                                         0,
                                         20));
@@ -422,6 +440,7 @@ class TourDiscoveryServiceTest {
                                         "",
                                         null,
                                         -1,
+                                        null,
                                         null,
                                         TourDiscoverySort.RECOMMENDED,
                                         0,
@@ -442,6 +461,7 @@ class TourDiscoveryServiceTest {
                                         900,
                                         100,
                                         null,
+                                        null,
                                         TourDiscoverySort.RECOMMENDED,
                                         0,
                                         20));
@@ -459,6 +479,8 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -475,6 +497,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         page.capture());
         assertEquals(50, page.getValue().getPageSize());
     }
@@ -490,6 +514,8 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -506,6 +532,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         page.capture());
         assertEquals(1, page.getValue().getPageSize());
     }
@@ -543,6 +571,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -558,6 +588,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
     }
 
@@ -598,6 +630,8 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -614,6 +648,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         page.capture());
         List<Sort.Order> orders = page.getValue().getSort().toList();
         Sort.Order last = orders.get(orders.size() - 1);
@@ -632,6 +668,8 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -648,6 +686,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         page.capture());
         Sort.Order first = page.getValue().getSort().iterator().next();
         assertEquals(property, first.getProperty());
@@ -739,6 +779,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -754,6 +796,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
     }
 
@@ -768,6 +812,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -783,6 +829,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
     }
 
@@ -881,6 +929,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
         service().list(null, null, "", TourDiscoverySort.RECOMMENDED, 0, 20);
@@ -894,6 +944,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
     }
 
@@ -908,6 +960,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
         service()
@@ -928,6 +982,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
     }
 
@@ -950,6 +1006,8 @@ class TourDiscoveryServiceTest {
                         isNull(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
         stubGuideUserUniversity(gid, uid, univId, false);
@@ -1059,6 +1117,8 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row)));
         stubGuideUserUniversity(gid, uid, universityId, true);
@@ -1121,6 +1181,8 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
@@ -1132,6 +1194,7 @@ class TourDiscoveryServiceTest {
                         null,
                         null,
                         Arrays.asList(30, null, 45, 30),
+                        null,
                         TourDiscoverySort.RECOMMENDED,
                         0,
                         20);
@@ -1146,6 +1209,8 @@ class TourDiscoveryServiceTest {
                         any(),
                         eq(true),
                         eq(List.of(30, 45)),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
     }
 
@@ -1160,10 +1225,23 @@ class TourDiscoveryServiceTest {
                         any(),
                         anyBoolean(),
                         any(),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        service().list(null, null, "", null, null, List.of(), TourDiscoverySort.RECOMMENDED, 0, 20);
+        service()
+                .list(
+                        null,
+                        null,
+                        "",
+                        null,
+                        null,
+                        List.of(),
+                        null,
+                        TourDiscoverySort.RECOMMENDED,
+                        0,
+                        20);
 
         verify(offerings)
                 .findDiscoverable(
@@ -1175,7 +1253,121 @@ class TourDiscoveryServiceTest {
                         any(),
                         eq(false),
                         eq(List.of(0)),
+                        anyBoolean(),
+                        anyString(),
                         any(Pageable.class));
+    }
+
+    @Test
+    void list_canonicalisesAndDedupesLanguages() {
+        when(offerings.findDiscoverable(
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        anyBoolean(),
+                        anyString(),
+                        any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        service()
+                .list(
+                        null,
+                        null,
+                        "",
+                        null,
+                        null,
+                        null,
+                        Arrays.asList("es", null, "zh-hans", "ES", " ", "es"),
+                        TourDiscoverySort.RECOMMENDED,
+                        0,
+                        20);
+
+        verify(offerings)
+                .findDiscoverable(
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        eq(true),
+                        eq("es,zh-Hans"),
+                        any(Pageable.class));
+    }
+
+    @Test
+    void list_treatsMissingOrEmptyLanguagesAsNoFilter() {
+        when(offerings.findDiscoverable(
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        anyBoolean(),
+                        anyString(),
+                        any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        service()
+                .list(null, null, "", null, null, null, null, TourDiscoverySort.RECOMMENDED, 0, 20);
+
+        service()
+                .list(
+                        null,
+                        null,
+                        "",
+                        null,
+                        null,
+                        null,
+                        List.of(),
+                        TourDiscoverySort.RECOMMENDED,
+                        0,
+                        20);
+
+        verify(offerings, times(2))
+                .findDiscoverable(
+                        any(),
+                        anyBoolean(),
+                        anyList(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any(),
+                        eq(false),
+                        eq(""),
+                        any(Pageable.class));
+    }
+
+    @Test
+    void list_rejectsMalformedLanguage() {
+        assertThatThrownBy(
+                        () ->
+                                service()
+                                        .list(
+                                                null,
+                                                null,
+                                                "",
+                                                null,
+                                                null,
+                                                null,
+                                                List.of("es", "not a tag!"),
+                                                TourDiscoverySort.RECOMMENDED,
+                                                0,
+                                                20))
+                .isInstanceOf(ValidationException.class)
+                .hasMessage("Unsupported language: not a tag!");
+        verifyNoInteractions(offerings);
     }
 
     @Test
@@ -1190,6 +1382,7 @@ class TourDiscoveryServiceTest {
                                                 null,
                                                 null,
                                                 List.of(30, 75),
+                                                null,
                                                 TourDiscoverySort.RECOMMENDED,
                                                 0,
                                                 20))

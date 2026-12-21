@@ -91,6 +91,8 @@ class TourOfferingRepositoryPriceIntegrationTest {
                         7000,
                         false,
                         List.of(0),
+                        false,
+                        "",
                         PageRequest.of(0, 2));
         assertThat(page.getTotalElements()).isEqualTo(3);
         assertThat(page.getContent()).hasSize(2);
@@ -119,6 +121,8 @@ class TourOfferingRepositoryPriceIntegrationTest {
                         max,
                         false,
                         List.of(0),
+                        false,
+                        "",
                         PageRequest.of(0, 50))
                 .getContent()
                 .stream()
