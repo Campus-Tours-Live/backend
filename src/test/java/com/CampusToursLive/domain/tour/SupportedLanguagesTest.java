@@ -20,6 +20,13 @@ class SupportedLanguagesTest {
     }
 
     @Test
+    void picker_offersEnglishAndItalian() {
+        assertTrue(SupportedLanguages.TAGS.contains("en-US"));
+        assertTrue(SupportedLanguages.TAGS.contains("it"));
+        assertEquals("Italian", SupportedLanguages.displayName("it"));
+    }
+
+    @Test
     void displayName_returnsEnglishLabelOrFallback() {
         assertEquals("English", SupportedLanguages.displayName("en-US"));
         // Unknown / empty tags have no English display language → fall back to the tag itself.

@@ -76,6 +76,8 @@ class TourOfferingRepositoryDurationIntegrationTest {
                 null,
                 filter,
                 values,
+                false,
+                "",
                 PageRequest.of(0, size));
     }
 
