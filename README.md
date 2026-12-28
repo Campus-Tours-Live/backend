@@ -195,8 +195,15 @@ GOOGLE_CLIENT_ID=<your-google-client-id> ./mvnw spring-boot:run
 $env:GOOGLE_CLIENT_ID="<your-google-client-id>"; .\mvnw.cmd spring-boot:run
 ```
 
-> The default `DB_URL` already points at `localhost:5432`, matching the bundled compose — no
-> override needed. Set `DB_URL` only if you run Postgres elsewhere.
+> **`spring-boot:run` defaults to the `nodb` profile** (set in `pom.xml`), so it starts **without
+> Postgres** — Swagger UI, `/v3/api-docs` and `/actuator/health` work, but any endpoint that touches
+> the database returns `500`. To run against the real database (after `docker compose up -d`), pass
+> a different profile: `-Dspring-boot.run.profiles=db` (e.g.
+> `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=db"`). Tests and the packaged jar are
+> unaffected.
+>
+> With the `db` run, the default `DB_URL` already points at `localhost:5432`, matching the bundled
+> compose — no override needed. Set `DB_URL` only if you run Postgres elsewhere.
 
 **Hot reload (Spring Boot DevTools).** While `spring-boot:run` is running, **DevTools auto-restarts**
 the app whenever the compiled classes change (a fast two-classloader restart, ~1–2s — much quicker
