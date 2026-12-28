@@ -40,6 +40,11 @@ public interface ApiExamples {
             "{\"type\":\"about:blank\",\"title\":\"This resource was modified by another request —"
                     + " please retry\",\"status\":409}";
 
+    String PROBLEM_409_CONSTRAINT =
+            "{\"type\":\"about:blank\",\"title\":\"This request conflicts with existing data —"
+                    + " please refresh and retry\",\"status\":409,"
+                    + "\"code\":\"CONFLICT_CONSTRAINT\"}";
+
     String PROBLEM_409_ROLE_ALREADY_GRANTED =
             "{\"type\":\"about:blank\",\"title\":\"Role already granted: GUIDE\",\"status\":409,"
                     + "\"code\":\"ROLE_ALREADY_GRANTED\",\"role\":\"GUIDE\","
@@ -72,6 +77,33 @@ public interface ApiExamples {
                     + "\"guideResponseDeadline\":\"2026-07-30T15:00:00Z\","
                     + "\"universityName\":\"North Coast University\",\"durationMin\":60,"
                     + "\"priceCents\":4200,\"currency\":\"USD\"},"
+                    + META
+                    + "}";
+
+    String REVIEW_DETAIL =
+            "{\"data\":{\"id\":\"r1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"bookingId\":\"b1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"offeringId\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"overallRating\":5,\"knowledgeRating\":5,\"communicationRating\":4,"
+                    + "\"friendlinessRating\":5,\"helpfulnessRating\":5,"
+                    + "\"comment\":\"Fantastic tour, learned a ton about the campus.\","
+                    + "\"privateFeedback\":\"The meeting-point instructions were a little unclear.\","
+                    + "\"status\":\"PUBLISHED\",\"guideResponse\":null,"
+                    + "\"createdAt\":\"2026-08-15T18:30:00Z\","
+                    + "\"publishedAt\":\"2026-08-15T18:30:00Z\"},"
+                    + META
+                    + "}";
+
+    String REVIEW_LIST =
+            "{\"data\":{\"items\":[{\"id\":\"r1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"guideId\":\"g1a2c3d4-0000-4000-8000-000000000003\","
+                    + "\"offeringId\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"reviewerName\":\"Pat P.\",\"overallRating\":5,\"knowledgeRating\":5,"
+                    + "\"communicationRating\":4,\"friendlinessRating\":5,\"helpfulnessRating\":5,"
+                    + "\"comment\":\"Fantastic tour, learned a ton about the campus.\","
+                    + "\"guideResponse\":null,\"createdAt\":\"2026-08-15T18:30:00Z\","
+                    + "\"publishedAt\":\"2026-08-15T18:30:00Z\"}],"
+                    + "\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},"
                     + META
                     + "}";
 
@@ -463,6 +495,38 @@ public interface ApiExamples {
                     + META
                     + "}";
 
+    // --- Saved tours (CTL-125) ---
+
+    String SAVED_TOUR_PAGE =
+            "{\"data\":{\"items\":[{\"id\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"title\":\"North Campus highlights\",\"slug\":\"north-campus-highlights\","
+                    + "\"topic\":\"GENERAL_CAMPUS\","
+                    + "\"universityId\":\"u1a2c3d4-0000-4000-8000-000000000003\","
+                    + "\"universityName\":\"North Coast University\","
+                    + "\"universityImageUrl\":\"https://pub-3225b84a9a0b4728b11f261ee52251ba.r2"
+                    + ".dev/Stanford%20University.png\","
+                    + "\"guideId\":\"11111111-0000-4000-8000-000000000001\","
+                    + "\"guideDisplayName\":\"Maya Chen\",\"guideMajor\":\"Computer Science\","
+                    + "\"guideDegree\":\"BS\",\"guideEntryYear\":2023,"
+                    + "\"durationMin\":60,\"priceCents\":4200,\"currency\":\"USD\","
+                    + "\"avgRating\":4.5,\"reviewCount\":12,\"languages\":[\"en-US\"],"
+                    + "\"features\":[\"Q_AND_A\"],\"isNew\":false}],"
+                    + "\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},"
+                    + META
+                    + "}";
+
+    String SAVED_TOUR_IDS =
+            "{\"data\":[\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"o1a2c3d4-0000-4000-8000-000000000005\"],"
+                    + META
+                    + "}";
+
+    String SAVED_TOUR_SAVED =
+            "{\"data\":{\"tourOfferingId\":\"o1a2c3d4-0000-4000-8000-000000000002\","
+                    + "\"newlySaved\":true},"
+                    + META
+                    + "}";
+
     // --- Availability (CTL-54) ---
 
     String AVAILABILITY_RULE_JSON =
@@ -533,6 +597,21 @@ public interface ApiExamples {
     String SLOT_LIST =
             "{\"data\":[{\"startAt\":\"2026-07-14T10:00:00Z\","
                     + "\"endAt\":\"2026-07-14T11:00:00Z\"}],"
+                    + META
+                    + "}";
+
+    String ADMIN_GUIDE_APPLICATION_LIST =
+            "{\"data\":{\"items\":[{"
+                    + "\"userId\":\"a1a2c3d4-0000-4000-8000-000000000001\","
+                    + "\"displayName\":\"Maya Chen\",\"email\":\"maya@example.com\","
+                    + "\"status\":\"PENDING\",\"submittedAt\":\"2026-11-20T18:30:00Z\","
+                    + "\"universities\":[{"
+                    + "\"universityId\":\"c1a2c3d4-0000-4000-8000-000000000003\","
+                    + "\"name\":\"University of Michigan\","
+                    + "\"schoolEmail\":\"maya@umich.edu\","
+                    + "\"degree\":\"Bachelor's Degree\",\"major\":\"History\","
+                    + "\"verificationStatus\":\"PENDING\"}]}],"
+                    + "\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},"
                     + META
                     + "}";
 

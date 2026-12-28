@@ -6,10 +6,15 @@ import com.CampusToursLive.error.ForbiddenException;
 import com.CampusToursLive.error.NotFoundException;
 import com.CampusToursLive.error.UnauthorizedException;
 import com.CampusToursLive.error.ValidationException;
+import com.CampusToursLive.web.idempotency.IdempotencyFilter;
+import jakarta.servlet.http.HttpServletRequest;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -36,6 +41,15 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** Machine code for a uniqueness/exclusion conflict no service handled itself. */
+    static final String CONSTRAINT_CONFLICT_CODE = "CONFLICT_CONSTRAINT";
+
+    /**
+     * PostgreSQL SQLSTATEs that mean "this write collides with another row": {@code 23505}
+     * unique_violation and {@code 23P01} exclusion_violation.
+     */
+    private static final Set<String> CONFLICT_SQL_STATES = Set.of("23505", "23P01");
 
     /** Business rule violated (bad/missing field, illegal value) → 422. */
     @ExceptionHandler(ValidationException.class)
@@ -122,6 +136,47 @@ public class GlobalExceptionHandler {
         return problem(
                 HttpStatus.CONFLICT,
                 "This resource was modified by another request — please retry");
+    }
+
+    /**
+     * A write that collided with another row (unique or exclusion constraint) and was not already
+     * handled by the service → 409 {@code CONFLICT_CONSTRAINT}. Typically a race: both requests
+     * passed the same pre-check and this one lost. Services that catch the violation themselves
+     * (slot taken, reschedule already pending) never reach this handler, so their more specific
+     * responses win.
+     *
+     * <p>Spring uses the same exception for NOT NULL, CHECK, foreign-key and malformed-data
+     * failures. Those are not shown to be conflicts and may be server bugs, so they stay a logged
+     * 500. The SQLSTATE decides, not the message text. SQL, constraint names and row values are
+     * logged but never returned.
+     *
+     * <p>The failed write's transaction has rolled back and a retry may succeed, so the response
+     * must not be stored and replayed for the same {@code Idempotency-Key} (see {@link
+     * IdempotencyFilter#SKIP_RECORDING_ATTRIBUTE}).
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrity(
+            DataIntegrityViolationException ex, HttpServletRequest request) {
+        if (!isConstraintConflict(ex)) {
+            return handleGeneric(ex);
+        }
+        log.warn("Unhandled constraint conflict", ex);
+        request.setAttribute(IdempotencyFilter.SKIP_RECORDING_ATTRIBUTE, Boolean.TRUE);
+        ProblemDetail pd =
+                problem(
+                        HttpStatus.CONFLICT,
+                        "This request conflicts with existing data — please refresh and retry");
+        pd.setProperty("code", CONSTRAINT_CONFLICT_CODE);
+        return pd;
+    }
+
+    private static boolean isConstraintConflict(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof SQLException sql && sql.getSQLState() != null) {
+                return CONFLICT_SQL_STATES.contains(sql.getSQLState());
+            }
+        }
+        return false;
     }
 
     /**

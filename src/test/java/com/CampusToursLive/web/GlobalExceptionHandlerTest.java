@@ -9,12 +9,18 @@ import com.CampusToursLive.error.ForbiddenException;
 import com.CampusToursLive.error.NotFoundException;
 import com.CampusToursLive.error.UnauthorizedException;
 import com.CampusToursLive.error.ValidationException;
+import com.CampusToursLive.web.idempotency.IdempotencyFilter;
+import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -78,6 +84,55 @@ class GlobalExceptionHandlerTest {
         // The raw message (SQL/constraint names) must not leak to the client.
         assertEquals("An unexpected error occurred.", pd.getDetail());
         assertFalse(String.valueOf(pd.getDetail()).contains("users_email_key"));
+    }
+
+    /** 23505 unique_violation, 23P01 exclusion_violation. */
+    @ParameterizedTest
+    @ValueSource(strings = {"23505", "23P01"})
+    void constraintConflict_mapsTo409WithCode_hidesInternals_andIsNotRecorded(String sqlState) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        ProblemDetail pd = handler.handleDataIntegrity(integrityViolation(sqlState), request);
+
+        assertEquals(409, pd.getStatus());
+        assertEquals(
+                "This request conflicts with existing data — please refresh and retry",
+                pd.getTitle());
+        assertEquals("CONFLICT_CONSTRAINT", pd.getProperties().get("code"));
+        assertFalse(pd.toString().contains("uq_secret"));
+        assertFalse(pd.toString().contains("insert into"));
+        assertEquals(
+                Boolean.TRUE, request.getAttribute(IdempotencyFilter.SKIP_RECORDING_ATTRIBUTE));
+    }
+
+    /** NOT NULL, foreign key, CHECK, value too long, invalid JSON: not conflicts, so still 500. */
+    @ParameterizedTest
+    @ValueSource(strings = {"23502", "23503", "23514", "22001", "22P02"})
+    void otherIntegrityViolation_staysGeneric500(String sqlState) {
+        assertGeneric500(integrityViolation(sqlState));
+    }
+
+    @Test
+    void integrityViolation_withoutSqlState_staysGeneric500() {
+        assertGeneric500(new DataIntegrityViolationException("uq_secret"));
+        assertGeneric500(integrityViolation(null));
+    }
+
+    private void assertGeneric500(DataIntegrityViolationException ex) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        ProblemDetail pd = handler.handleDataIntegrity(ex, request);
+        assertEquals(500, pd.getStatus());
+        assertEquals("An unexpected error occurred.", pd.getDetail());
+        assertFalse(pd.toString().contains("uq_secret"));
+        assertNull(request.getAttribute(IdempotencyFilter.SKIP_RECORDING_ATTRIBUTE));
+    }
+
+    /** Nested like the real thing: Spring exception → Hibernate/JPA exception → SQLException. */
+    private static DataIntegrityViolationException integrityViolation(String sqlState) {
+        SQLException sql = new SQLException("violates constraint \"uq_secret\"", sqlState);
+        return new DataIntegrityViolationException(
+                "could not execute statement [insert into secret]",
+                new RuntimeException("constraint [uq_secret]", sql));
     }
 
     @Test
