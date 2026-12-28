@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * The browsable U.S. university directory: every school the platform recognises, bucketed by state.
@@ -39,8 +40,31 @@ public interface UniversityDirectory {
      * One school as the directory lists it. No {@code state} field: a school only ever appears
      * under its own state's key, so repeating it on every row would be 1,900 chances for the two to
      * disagree.
+     *
+     * <p>{@code facts} is internal for now: the state page does not show it. It is here for college
+     * matching (CTL-148/149), which compares it with a student's size and budget preferences.
      */
-    record DirectorySchool(String id, String name, String city) {}
+    record DirectorySchool(String id, String name, String city, SchoolFacts facts) {
+        public DirectorySchool {
+            Objects.requireNonNull(facts, "facts (use SchoolFacts.UNKNOWN)");
+        }
+    }
+
+    /**
+     * Size and cost from College Scorecard. Each value is {@code null} when Scorecard has none:
+     * unknown is never reported as zero, because a missing net price read as $0 would match every
+     * budget.
+     *
+     * @param undergradSize undergraduate degree-seeking enrollment ({@code latest.student.size})
+     * @param avgNetPriceUsd average yearly net price after grants, in whole USD ({@code
+     *     latest.cost.avg_net_price.overall}, which already merges the public and private figures)
+     * @param costOfAttendanceUsd full yearly cost of attendance, in whole USD ({@code
+     *     latest.cost.attendance.academic_year})
+     */
+    record SchoolFacts(Integer undergradSize, Integer avgNetPriceUsd, Integer costOfAttendanceUsd) {
+
+        public static final SchoolFacts UNKNOWN = new SchoolFacts(null, null, null);
+    }
 
     /**
      * The whole directory at one moment, bucketed by USPS code, each state's list sorted by name.

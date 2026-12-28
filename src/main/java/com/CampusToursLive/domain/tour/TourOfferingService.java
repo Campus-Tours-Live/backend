@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TourOfferingService {
 
-    private static final Set<Integer> DURATIONS = Set.of(30, 45, 60, 90);
+    static final Set<Integer> DURATIONS = Set.of(30, 45, 60, 90);
     private static final long MIN_PRICE_CENTS = 2000L;
     private static final long MAX_PRICE_CENTS = 20000L;
 
