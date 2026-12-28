@@ -33,6 +33,11 @@
 		     older and the daemon rejects it with HTTP 400. 1.44 is accepted by every
 		     engine >= 25.0 (Jan 2024). Override with -Ddocker.api.version=… if needed. -->
 		<docker.api.version>1.44</docker.api.version>
+		<!-- Default Spring profile for `./mvnw spring-boot:run` ONLY (not tests, not the packaged
+		     jar, not deployments): "nodb" starts the server without Postgres. To run against a
+		     real database use -Dspring-boot.run.profiles=db (no such profile file exists, so the
+		     normal DB-backed config applies). -->
+		<spring-boot.run.profiles>nodb</spring-boot.run.profiles>
 	</properties>
 	<dependencies>
 		<!-- Web / REST support -->
