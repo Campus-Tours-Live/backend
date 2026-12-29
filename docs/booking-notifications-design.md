@@ -28,7 +28,7 @@ happened to their request either.
 | `notifications` | Unused. One row per user and channel (EMAIL, SMS, IN_APP), with a title, body and read time. No retry fields. |
 | Booking changes | `BookingService.recordTransition` and `BookingExpiryService` add a `booking_status_history` row in the same transaction as each change. |
 | Reschedules and reviews | They don't write to `booking_status_history`. |
-| Scheduled jobs | Booking expiry, the availability horizon and the idempotency cleanup share Spring Boot's default scheduler, which has **one thread**. |
+| Scheduled jobs | Four jobs share Spring Boot's default scheduler, which has **one thread**: booking expiry (`BookingExpiryService`, a minute after each run ends), reschedule proposal expiry (`RescheduleExpiryJob`, CTL-52, every 15 minutes), the availability horizon (`OccurrenceHorizonJob`, daily at 03:00 UTC) and the idempotency-key cleanup (`IdempotencyFilter`, hourly). |
 | Recipients | `users.email` can be null. `email_verified` is set only when the account is created. The seed data uses `@seed.campustours.local` addresses, which can't receive mail. |
 | Mail | No mail library, configuration or public app URL setting. |
 
@@ -126,9 +126,17 @@ Emails can also arrive out of order, so each one must make sense on its own.
 
 - **Use a separate scheduler thread.** On the shared thread, a slow mail server would delay booking
   expiry. Adding a custom scheduler can turn off Spring Boot's default one, so **test that existing
-  jobs still run on their own scheduler**. Poll about every 15 seconds.
+  jobs still run on their own scheduler**: all four listed in [What exists today](#what-exists-today).
+  Poll about every 15 seconds.
 - **Set all three SMTP timeouts:** `mail.smtp.connectiontimeout`, `mail.smtp.timeout` and
   `mail.smtp.writetimeout`. [Spring warns that some defaults are infinite][spring-mail].
+- **Require TLS and verify the mail server.** Outside local development, never send over plain SMTP.
+  Use STARTTLS on port 587 with `mail.smtp.starttls.enable=true` and `mail.smtp.starttls.required=true`,
+  so the connection fails instead of falling back to plain text, or TLS from the start on port 465
+  with `mail.smtp.ssl.enable=true`. Set `mail.smtp.ssl.checkserveridentity=true` so the certificate
+  must match the host name, and never set `mail.smtp.ssl.trust` to `*`. In Spring Boot these go under
+  `spring.mail.properties.`. If sending is on and TLS isn't required for a host other than
+  `localhost`/`127.0.0.1`, the app should fail at startup. Only the local Mailpit uses plain SMTP.
 - **Set `management.health.mail.enabled=false`.** It's on by default, so a mail outage could make
   `/actuator/health` report the whole app as down. Monitor email separately.
 - **Keep sending off by default.** Use `notifications.email.enabled=false` until an environment is set
@@ -202,7 +210,8 @@ in the reviewed version of #86 (`e826ec3`), adding V8 makes that test fail.
   unverified emails and seed addresses are skipped.
 - **Content:** time zones and daylight saving time, line breaks in titles, and no private feedback.
 - **App:** email is off by default. A blocked email send doesn't delay booking expiry, and a mail
-  outage doesn't change the app's health status. Test SMTP against a local mail server in CI, never a
+  outage doesn't change the app's health status. The app refuses to start if sending is on without
+  required TLS for a non-local mail server. Test SMTP against a local mail server in CI, never a
   real provider.
 
 ## Open decisions
@@ -226,7 +235,7 @@ These are drafts. Create them after the review.
 | | Ticket | Scope | Depends on |
 |---|---|---|---|
 | A | `[API]` Notification outbox | Migration, `NotificationOutbox`, duplicate and rollback tests. Doesn't create any booking events yet. | 1 |
-| B | `[API]` Email dispatcher | Claims, retries, checks, cleanup, separate scheduler, SMTP sender, configuration, Mailpit and basic monitoring. Off by default. | A, 5 |
+| B | `[API]` Email dispatcher | Claims, retries, checks, cleanup, separate scheduler, SMTP sender with required TLS, configuration, Mailpit and basic monitoring. Off by default. | A, 5 |
 | C | `[API]` Booking emails | `booking.requested` first, then the other booking events. `booking.expired` waits for decision 3. | B, 2 |
 | D | `[API]` Reschedule emails | `reschedule.proposed`, then accepted and declined after CTL-51. | B, 2; CTL-51 for the last two |
 | E | `[API]` Review email | `review.received`, with no review text or private feedback. | B, 2, 6 |
