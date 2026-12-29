@@ -11,6 +11,7 @@ import com.CampusToursLive.error.ConflictException;
 import com.CampusToursLive.error.NotFoundException;
 import com.CampusToursLive.error.ValidationException;
 import com.CampusToursLive.web.dto.CreateReviewRequest;
+import com.CampusToursLive.web.dto.GuideReviewResponseRequest;
 import com.CampusToursLive.web.dto.PublicReviewResponse;
 import com.CampusToursLive.web.dto.ReviewResponse;
 import java.time.Instant;
@@ -153,6 +154,26 @@ public class ReviewService {
     }
 
     /**
+     * Set (or replace) the guide's public response to a review of their own tour.
+     *
+     * @throws NotFoundException the review does not exist, or its guide is not the caller — same
+     *     404 either way, so one guide can't probe for another's reviews.
+     * @throws ValidationException the response text is blank or too long.
+     */
+    @Transactional
+    public ReviewResponse respondToReview(
+            UUID guideProfileId, UUID reviewId, GuideReviewResponseRequest req) {
+        String response = requireText(req.response(), "response");
+        ReviewEntity review =
+                reviews.findById(reviewId)
+                        .filter(r -> r.getGuideId().equals(guideProfileId))
+                        .orElseThrow(() -> new NotFoundException("Review not found"));
+        review.setGuideResponse(response);
+        reviews.save(review);
+        return toResponse(review);
+    }
+
+    /**
      * A page of a guide's PUBLISHED reviews, newest first — the public guide-profile surface.
      * Non-published reviews and {@code privateFeedback} are never exposed here.
      */
@@ -218,6 +239,18 @@ public class ReviewService {
         return bookings.findById(bookingId)
                 .filter(b -> b.getParticipantUserId().equals(participantUserId))
                 .orElseThrow(() -> new NotFoundException("Booking not found"));
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new ValidationException(field + " is required");
+        }
+        String trimmed = value.strip();
+        if (trimmed.length() > MAX_FREE_TEXT_LENGTH) {
+            throw new ValidationException(
+                    field + " must be at most " + MAX_FREE_TEXT_LENGTH + " characters");
+        }
+        return trimmed;
     }
 
     private static short requireRating(Integer value, String field) {
