@@ -18,13 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
  * the job calls through its Spring-managed reference, lets the AOP proxy intercept every call.
  *
  * <p><b>What one call does, in ONE new transaction:</b> (1) claims the guide via {@code SELECT ...
- * FOR UPDATE SKIP LOCKED} on their {@code guide_profiles} row ({@link GuideHorizonClaimRepository})
- * — if another scheduler instance already holds that row's lock, the claim returns empty and this
- * method is a no-op; (2) if claimed, calls {@link AvailabilityService#rematerialize(UUID)}. {@code
- * REQUIRES_NEW} gives every guide its own transaction, so one guide's failure/rollback can never
- * poison another guide's already-committed work from the same job run — see {@link
- * OccurrenceHorizonJob#rollHorizonForward()} for the per-guide try/catch that relies on this
- * isolation.
+ * FOR NO KEY UPDATE SKIP LOCKED} on their {@code guide_profiles} row ({@link
+ * GuideHorizonClaimRepository}) — if another scheduler instance already holds that row's lock, the
+ * claim returns empty and this method is a no-op; (2) if claimed, calls {@link
+ * AvailabilityService#rematerialize(UUID)}. {@code REQUIRES_NEW} gives every guide its own
+ * transaction, so one guide's failure/rollback can never poison another guide's already-committed
+ * work from the same job run — see {@link OccurrenceHorizonJob#rollHorizonForward()} for the
+ * per-guide try/catch that relies on this isolation.
  */
 @Component
 public class GuideHorizonClaimService {

@@ -1,6 +1,7 @@
 package com.CampusToursLive.integration.scorecard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
@@ -10,6 +11,7 @@ import com.CampusToursLive.config.CacheConfig;
 import com.CampusToursLive.integration.scorecard.ScorecardApi.DirectoryPage;
 import com.CampusToursLive.integration.scorecard.ScorecardApi.DirectoryRow;
 import com.CampusToursLive.integration.scorecard.UniversityDirectory.DirectorySchool;
+import com.CampusToursLive.integration.scorecard.UniversityDirectory.SchoolFacts;
 import com.CampusToursLive.integration.scorecard.UniversityDirectory.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +47,7 @@ class ScorecardUniversityDirectoryTest {
     }
 
     private static DirectoryRow row(String id, String name, String city, String state) {
-        return new DirectoryRow(id, name, city, state);
+        return new DirectoryRow(id, name, city, state, SchoolFacts.UNKNOWN);
     }
 
     /** A single page holding every row, with a total that agrees with it. */
@@ -125,6 +127,31 @@ class ScorecardUniversityDirectoryTest {
         assertThat(snap.inState("NY")).hasSize(50);
         verify(api).directoryPage(0);
         verify(api).directoryPage(1);
+    }
+
+    /**
+     * Size and cost reach the snapshot unchanged, and an unknown value stays unknown rather than
+     * turning into 0 somewhere along the way.
+     */
+    @Test
+    void carriesEachSchoolsSizeAndCostIntoTheSnapshot_keepingUnknownsUnknown() {
+        SchoolFacts mit = new SchoolFacts(4_535, 14_815, 85_960);
+        SchoolFacts partial = new SchoolFacts(1_200, null, null);
+        given(api.directoryPage(0))
+                .willReturn(
+                        onePage(
+                                new DirectoryRow("166683", "MIT", "Cambridge", "MA", mit),
+                                new DirectoryRow("1", "Small College", "Town", "MA", partial),
+                                row("2", "Unknown College", "Town", "MA")));
+
+        Snapshot snap = directory.snapshot();
+
+        assertThat(snap.inState("MA"))
+                .extracting(DirectorySchool::name, DirectorySchool::facts)
+                .containsExactly(
+                        tuple("MIT", mit),
+                        tuple("Small College", partial),
+                        tuple("Unknown College", SchoolFacts.UNKNOWN));
     }
 
     // --- refusing to serve something wrong ---------------------------------------------------
